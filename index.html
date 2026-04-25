@@ -1,0 +1,2281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zombie Defense Protocol — Vibe Jam 2026</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#06091a;color:#e4ecff;font-family:'Segoe UI',system-ui,sans-serif;user-select:none}
+  #game{display:block;width:100vw;height:100vh;cursor:crosshair}
+
+  /* Top HUD */
+  #hud{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:10;gap:8px;flex-wrap:wrap}
+  .stats{display:flex;gap:8px;flex-wrap:wrap}
+  .stat{background:linear-gradient(180deg,rgba(20,28,60,0.92),rgba(10,14,39,0.92));border:1px solid #2d3878;padding:8px 14px;border-radius:8px;display:flex;align-items:center;gap:10px;backdrop-filter:blur(10px);box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+  .stat .label{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#7d8bc7;font-weight:600}
+  .stat .value{font-size:20px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}
+  .money .value{color:#ffd84a;text-shadow:0 0 12px rgba(255,216,74,0.4)}
+  .lives .value{color:#ff5e5e;text-shadow:0 0 12px rgba(255,94,94,0.4)}
+  .wave .value{color:#5edcff;text-shadow:0 0 12px rgba(94,220,255,0.4)}
+  .score .value{color:#a0ffb0}
+
+  /* Speed controls */
+  #speed{display:flex;gap:4px;background:linear-gradient(180deg,rgba(20,28,60,0.92),rgba(10,14,39,0.92));border:1px solid #2d3878;padding:6px 8px;border-radius:8px;backdrop-filter:blur(10px);pointer-events:auto;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+  #speed .lbl{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:#7d8bc7;font-weight:600;margin:0 4px 0 2px}
+  .speed-btn{background:rgba(45,56,120,0.4);border:1px solid #2d3878;color:#cad3f0;padding:5px 10px;border-radius:5px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.12s;min-width:34px}
+  .speed-btn:hover{background:rgba(94,220,255,0.2);border-color:#5edcff}
+  .speed-btn.active{background:#5edcff;color:#06091a;border-color:#5edcff;box-shadow:0 0 12px rgba(94,220,255,0.5)}
+
+  /* Tower shop */
+  #shop{position:fixed;bottom:0;left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:10px;pointer-events:auto;z-index:10;flex-wrap:wrap;justify-content:center;max-width:100vw}
+  .tower-btn{width:74px;height:88px;background:linear-gradient(180deg,rgba(30,40,80,0.92),rgba(15,22,50,0.92));border:2px solid #2d3878;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform 0.12s,border-color 0.12s,box-shadow 0.12s;font-family:inherit;color:#fff;backdrop-filter:blur(8px);padding:4px;position:relative;overflow:hidden}
+  .tower-btn::before{content:'';position:absolute;top:-2px;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0.5}
+  .tower-btn:hover{border-color:#5edcff;transform:translateY(-4px);box-shadow:0 6px 16px rgba(94,220,255,0.25)}
+  .tower-btn.selected{border-color:#ffd84a;background:linear-gradient(180deg,rgba(60,50,20,0.92),rgba(30,25,10,0.92));box-shadow:0 0 20px rgba(255,216,74,0.4)}
+  .tower-btn.locked{opacity:0.42;cursor:not-allowed}
+  .tower-btn.locked:hover{transform:none;border-color:#2d3878;box-shadow:none}
+  .tower-icon{font-size:24px;line-height:1;margin-bottom:3px;filter:drop-shadow(0 0 6px rgba(255,255,255,0.3))}
+  .tower-name{font-size:9px;text-transform:uppercase;letter-spacing:0.5px;color:#cad3f0;font-weight:700}
+  .tower-cost{font-size:11px;font-weight:800;color:#ffd84a;margin-top:2px}
+  .tower-key{position:absolute;top:3px;right:5px;font-size:9px;color:#7d8bc7;font-weight:700}
+
+  /* Info panel (left) */
+  #info{position:fixed;top:80px;left:16px;background:linear-gradient(180deg,rgba(15,22,50,0.95),rgba(10,14,39,0.95));border:1px solid #2d3878;border-radius:10px;padding:12px 14px;max-width:260px;font-size:12px;line-height:1.5;backdrop-filter:blur(10px);z-index:10;box-shadow:0 4px 16px rgba(0,0,0,0.4)}
+  #info h3{color:#5edcff;margin-bottom:6px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase}
+  #info .hint{color:#9aaedc;font-size:11px;margin-top:6px;line-height:1.5}
+  #info .hint b{color:#ffd84a}
+
+  /* Controls help (right) */
+  #controls{position:fixed;top:80px;right:16px;background:linear-gradient(180deg,rgba(15,22,50,0.95),rgba(10,14,39,0.95));border:1px solid #2d3878;border-radius:10px;padding:10px 14px;font-size:11px;line-height:1.7;backdrop-filter:blur(10px);z-index:10;color:#cad3f0;box-shadow:0 4px 16px rgba(0,0,0,0.4)}
+  #controls b{color:#5edcff}
+
+  /* Tower selection panel (right, replaces controls when tower selected) */
+  #tower-panel{position:fixed;right:16px;bottom:120px;background:linear-gradient(180deg,rgba(20,28,60,0.97),rgba(10,14,39,0.97));border:2px solid #5edcff;border-radius:12px;padding:14px 16px;width:260px;display:none;z-index:11;box-shadow:0 8px 24px rgba(94,220,255,0.25)}
+  #tower-panel.show{display:block;animation:slideIn 0.18s ease-out}
+  @keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+  #tower-panel .tp-header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  #tower-panel .tp-icon{font-size:32px}
+  #tower-panel .tp-title{flex:1}
+  #tower-panel .tp-name{font-size:15px;font-weight:800;color:#fff;letter-spacing:0.5px}
+  #tower-panel .tp-level{font-size:11px;color:#ffd84a;font-weight:700;letter-spacing:1px;margin-top:2px}
+  #tower-panel .tp-stars{display:inline-flex;gap:2px;margin-left:6px}
+  #tower-panel .tp-star{color:#ffd84a;font-size:11px}
+  #tower-panel .tp-star.empty{color:#3a4470}
+  #tower-panel .tp-stats{font-size:11px;color:#cad3f0;background:rgba(0,0,0,0.3);padding:8px 10px;border-radius:6px;line-height:1.7;margin-bottom:10px}
+  #tower-panel .tp-stats .stat-row{display:flex;justify-content:space-between}
+  #tower-panel .tp-stats b{color:#fff;font-weight:700}
+  #tower-panel .tp-buttons{display:flex;gap:6px;flex-direction:column}
+  .panel-btn{padding:9px 12px;border-radius:6px;border:0;font-family:inherit;font-weight:700;font-size:12px;letter-spacing:0.5px;cursor:pointer;transition:all 0.12s;text-transform:uppercase}
+  .btn-upgrade{background:linear-gradient(180deg,#ffd84a,#e0b820);color:#06091a;box-shadow:0 0 12px rgba(255,216,74,0.3)}
+  .btn-upgrade:hover{background:linear-gradient(180deg,#ffe66e,#ffd84a);transform:translateY(-1px)}
+  .btn-upgrade:disabled{background:#3a4470;color:#7d8bc7;cursor:not-allowed;box-shadow:none;opacity:0.6}
+  .btn-sell{background:linear-gradient(180deg,#ff5e5e,#c03030);color:#fff}
+  .btn-sell:hover{background:linear-gradient(180deg,#ff7e7e,#e04040);transform:translateY(-1px)}
+  .btn-close{background:rgba(45,56,120,0.6);color:#cad3f0;border:1px solid #2d3878}
+  .btn-close:hover{background:rgba(45,56,120,0.9)}
+
+  /* Banner */
+  #wave-banner{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);font-size:54px;font-weight:900;color:#ffd84a;text-shadow:0 0 24px rgba(255,216,74,0.7),0 4px 12px rgba(0,0,0,0.6);opacity:0;pointer-events:none;z-index:15;letter-spacing:3px;transition:opacity 0.4s}
+  #wave-banner.show{opacity:1}
+  #wave-banner .sub{display:block;font-size:18px;color:#ff5edc;letter-spacing:2px;margin-top:6px;font-weight:700}
+
+  /* Portal prompt */
+  #portal-prompt{position:fixed;bottom:124px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#ffd84a,#e0b820);color:#06091a;border-radius:30px;padding:10px 22px;font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase;cursor:pointer;display:none;z-index:20;box-shadow:0 0 20px rgba(255,216,74,0.5);animation:pulse 1.5s infinite}
+  #portal-prompt.show{display:block}
+  @keyframes pulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.06)}}
+
+  /* Toast */
+  .toast{position:fixed;top:140px;left:50%;transform:translateX(-50%);background:rgba(255,94,94,0.95);color:#fff;padding:9px 20px;border-radius:6px;font-size:13px;font-weight:700;z-index:25;opacity:0;pointer-events:none;transition:opacity 0.3s;box-shadow:0 4px 12px rgba(0,0,0,0.4)}
+  .toast.show{opacity:1}
+  .toast.good{background:rgba(125,255,185,0.95);color:#06091a}
+
+  /* Welcome screen */
+  #welcome,#message{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(180deg,rgba(20,28,60,0.98),rgba(10,14,39,0.98));border:2px solid #ffd84a;border-radius:14px;padding:28px 36px;text-align:center;z-index:30;font-size:13px;color:#cad3f0;line-height:1.6;max-width:90vw;box-shadow:0 12px 40px rgba(0,0,0,0.6),0 0 60px rgba(255,216,74,0.15)}
+  #welcome h2,#message h2{color:#ffd84a;font-size:28px;margin-bottom:8px;letter-spacing:2px;font-weight:900;text-shadow:0 0 20px rgba(255,216,74,0.4)}
+  #welcome .name{color:#5edcff;font-weight:800}
+  #welcome .tagline{margin-top:8px;font-size:12px;color:#9aaedc}
+  .deploy-btn{margin-top:18px;padding:12px 32px;background:linear-gradient(180deg,#5edcff,#3a9cd0);color:#06091a;border:0;border-radius:8px;font-weight:900;cursor:pointer;font-family:inherit;font-size:15px;letter-spacing:2px;box-shadow:0 4px 16px rgba(94,220,255,0.4);transition:transform 0.12s}
+  .deploy-btn:hover{transform:translateY(-2px);box-shadow:0 6px 20px rgba(94,220,255,0.6)}
+  .hide{display:none !important}
+
+  /* Difficulty selector */
+  #difficulty{margin-top:14px;text-align:center}
+  #difficulty h4{color:#5edcff;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:8px;font-weight:700}
+  .diff-buttons{display:flex;gap:6px;justify-content:center}
+  .diff-btn{flex:1;padding:10px 6px;border:2px solid #2d3878;border-radius:8px;background:rgba(20,28,60,0.6);color:#cad3f0;font-family:inherit;font-weight:800;font-size:13px;letter-spacing:1px;cursor:pointer;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:3px}
+  .diff-btn small{font-size:9px;font-weight:600;color:#7d8bc7;letter-spacing:0.3px;text-transform:none}
+  .diff-btn:hover{transform:translateY(-2px);border-color:#5edcff}
+  .diff-btn.selected.medium{background:rgba(94,220,255,0.18);border-color:#5edcff;box-shadow:0 0 14px rgba(94,220,255,0.35)}
+  .diff-btn.selected.medium small{color:#5edcff}
+  .diff-btn.selected.easy{background:rgba(125,255,185,0.18);border-color:#7dffb9;box-shadow:0 0 14px rgba(125,255,185,0.35)}
+  .diff-btn.selected.easy small{color:#7dffb9}
+  .diff-btn.selected.hard{background:rgba(255,94,94,0.18);border-color:#ff5e5e;box-shadow:0 0 14px rgba(255,94,94,0.35)}
+  .diff-btn.selected.hard small{color:#ff5e5e}
+
+  /* Leaderboard */
+  #leaderboard{margin-top:14px;font-size:11px;text-align:left;background:rgba(0,0,0,0.4);border-radius:8px;padding:10px 12px;max-height:180px;overflow-y:auto}
+  #leaderboard h4{color:#5edcff;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;font-weight:700}
+  .lb-row{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.05);font-variant-numeric:tabular-nums}
+  .lb-row:last-child{border-bottom:0}
+  .lb-rank{color:#7d8bc7;width:22px;font-weight:700}
+  .lb-name{color:#cad3f0;flex:1}
+  .lb-name.you{color:#ffd84a;font-weight:700}
+  .lb-score{color:#7dffb9;font-weight:700}
+  .lb-wave{color:#7d8bc7;width:36px;text-align:right;font-size:10px}
+
+  @media (max-width: 720px){
+    .tower-btn{width:62px;height:76px}
+    .tower-icon{font-size:20px}
+    #info,#controls{font-size:11px;max-width:200px}
+    .stat .value{font-size:16px}
+  }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="hud">
+  <div class="stats">
+    <div class="stat money"><span class="label">Cash</span><span class="value" id="money">300</span></div>
+    <div class="stat wave"><span class="label">Wave</span><span class="value" id="wave">0</span></div>
+    <div class="stat lives"><span class="label">Lives</span><span class="value" id="lives">20</span></div>
+    <div class="stat score"><span class="label">Score</span><span class="value" id="score">0</span></div>
+  </div>
+  <div id="speed">
+    <span class="lbl">Speed</span>
+    <button class="speed-btn active" data-speed="1">1×</button>
+    <button class="speed-btn" data-speed="2">2×</button>
+    <button class="speed-btn" data-speed="3">3×</button>
+    <button class="speed-btn" data-speed="5">5×</button>
+    <button class="speed-btn" data-speed="10">10×</button>
+  </div>
+</div>
+
+<div id="info">
+  <h3 id="info-title">Field Manual</h3>
+  <div id="info-body">Pick a tower below and click on the map to place it.</div>
+  <div class="hint" id="info-hint">Tip: <b>Recon</b> towers buff nearby towers — they bypass shields, umbrellas & spot invisible.</div>
+</div>
+
+<div id="controls">
+  <b>Click</b> ground = place tower<br>
+  <b>Click</b> tower = inspect / sell / upgrade<br>
+  <b>Space</b> = next wave now<br>
+  <b>1–9, 0</b> = pick tower<br>
+  <b>Q W E R T</b> = speed (1/2/3/5/10×)
+</div>
+
+<div id="tower-panel">
+  <div class="tp-header">
+    <div class="tp-icon" id="tp-icon">🔫</div>
+    <div class="tp-title">
+      <div class="tp-name" id="tp-name">Gunner</div>
+      <div class="tp-level">Level <span id="tp-level">1</span><span class="tp-stars" id="tp-stars"></span></div>
+    </div>
+  </div>
+  <div class="tp-stats" id="tp-stats"></div>
+  <div class="tp-buttons">
+    <button class="panel-btn btn-upgrade" id="btn-upgrade">Upgrade</button>
+    <button class="panel-btn btn-sell" id="btn-sell">Sell</button>
+    <button class="panel-btn btn-close" id="btn-close">Close</button>
+  </div>
+</div>
+
+<div id="shop"></div>
+<div id="portal-prompt">Click portal to enter →</div>
+<div id="wave-banner"></div>
+
+<div id="welcome">
+  <h2>ZOMBIE DEFENSE PROTOCOL</h2>
+  <div>Welcome, <span class="name" id="welcome-name">Commander</span>.</div>
+  <div class="tagline">Hold the line against 30 waves. Watch for shielded, umbrella-toting,<br>invisible, and crawling threats. Build wisely.</div>
+  <div id="difficulty">
+    <h4>Choose Difficulty</h4>
+    <div class="diff-buttons">
+      <button class="diff-btn easy" data-diff="easy">EASY<small>+50% rewards · 30 lives</small></button>
+      <button class="diff-btn medium selected" data-diff="medium">MEDIUM<small>balanced · 20 lives</small></button>
+      <button class="diff-btn hard" data-diff="hard">HARD<small>−30% rewards · 15 lives</small></button>
+    </div>
+  </div>
+  <button class="deploy-btn" id="start-btn">DEPLOY</button>
+  <div id="leaderboard">
+    <h4>🏆 Top Defenders</h4>
+    <div id="lb-list"><div class="lb-row" style="opacity:0.5"><span class="lb-name">No scores yet — be the first!</span></div></div>
+  </div>
+</div>
+
+<div id="message" class="hide">
+  <h2 id="msg-title">Game Over</h2>
+  <p id="msg-body">You held the line for X waves.</p>
+  <button class="deploy-btn" onclick="location.reload()" style="margin-top:14px">Play Again</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ============================================================
+// VIBE JAM PORTAL
+// ============================================================
+const params = new URLSearchParams(location.search);
+const VIBE = {
+  fromPortal: params.get('portal') === 'true',
+  ref: params.get('ref'),
+  username: (params.get('username') || 'Commander').slice(0, 20),
+  color: params.get('color') || 'cyan',
+};
+const COLOR_MAP = { red:'#ff4d4d', green:'#4dff77', blue:'#4d8aff', yellow:'#ffd84a', cyan:'#4ddcff', purple:'#c77dff', orange:'#ffa84a', pink:'#ff8ad4', white:'#ffffff' };
+
+function buildForward(extra={}){
+  const out = new URLSearchParams();
+  for (const [k,v] of params.entries()) {
+    if (k==='portal'||k==='ref') continue;
+    if (v) out.set(k,v);
+  }
+  out.set('ref', location.host + location.pathname);
+  out.set('portal','true');
+  for (const [k,v] of Object.entries(extra)) out.set(k,v);
+  return out.toString();
+}
+
+document.getElementById('welcome-name').textContent = VIBE.username;
+
+// ============================================================
+// THREE.JS SETUP — improved rendering
+// ============================================================
+const canvas = document.getElementById('game');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.35;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x06091a);
+scene.fog = new THREE.FogExp2(0x06091a, 0.011);
+
+let viewSize = 16;
+const camera = new THREE.OrthographicCamera(-1,1,1,-1,0.1,200);
+camera.position.set(22, 28, 22);
+camera.lookAt(0, 0, 0);
+let camShake = 0;
+const camBase = camera.position.clone();
+
+function resize(){
+  const a = innerWidth / innerHeight;
+  viewSize = innerWidth < 720 ? 18 : 16;
+  camera.left = -viewSize*a; camera.right = viewSize*a;
+  camera.top = viewSize; camera.bottom = -viewSize;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Three-point lighting + ambient
+scene.add(new THREE.AmbientLight(0x9ab0e0, 0.75));
+const sun = new THREE.DirectionalLight(0xfff0d4, 1.45);
+sun.position.set(20, 32, 12);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -28; sun.shadow.camera.right = 28;
+sun.shadow.camera.top = 22; sun.shadow.camera.bottom = -22;
+sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 80;
+sun.shadow.bias = -0.0005;
+sun.shadow.radius = 3;
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0x6a8eff, 0.5);
+fill.position.set(-15, 20, -10);
+scene.add(fill);
+const rim = new THREE.DirectionalLight(0xff7adc, 0.28);
+rim.position.set(0, 10, -20);
+scene.add(rim);
+
+// ============================================================
+// PROCEDURAL TEXTURES
+// ============================================================
+function makeGroundTex(){
+  const cv = document.createElement('canvas');
+  cv.width = 512; cv.height = 512;
+  const x = cv.getContext('2d');
+  const grad = x.createLinearGradient(0,0,512,512);
+  grad.addColorStop(0,'#1f2c52'); grad.addColorStop(1,'#16203f');
+  x.fillStyle = grad; x.fillRect(0,0,512,512);
+  for (let i=0;i<3500;i++){
+    const r = Math.random()*60+30;
+    x.fillStyle = `rgba(${r+10},${r+30},${r+60},${Math.random()*0.18})`;
+    x.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+  }
+  x.strokeStyle = 'rgba(8,12,28,0.45)';
+  x.lineWidth = 1;
+  for (let i=0;i<25;i++){
+    x.beginPath();
+    let cx = Math.random()*512, cy = Math.random()*512;
+    x.moveTo(cx, cy);
+    for (let j=0;j<5;j++){
+      cx += (Math.random()-0.5)*40;
+      cy += (Math.random()-0.5)*40;
+      x.lineTo(cx, cy);
+    }
+    x.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function makePathTex(){
+  const cv = document.createElement('canvas');
+  cv.width = 256; cv.height = 256;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#3a2c1c'; x.fillRect(0,0,256,256);
+  for (let i=0;i<800;i++){
+    const r = Math.random()*40+30;
+    x.fillStyle = `rgba(${r},${r*0.6},${r*0.3},${Math.random()*0.4})`;
+    const sz = Math.random()*4+1;
+    x.fillRect(Math.random()*256, Math.random()*256, sz, sz);
+  }
+  x.fillStyle = 'rgba(20,12,5,0.3)';
+  for (let i=0;i<6;i++) x.fillRect(0, 30 + i*40, 256, 4);
+  const t = new THREE.CanvasTexture(cv);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 1);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ============================================================
+// MAP + SMOOTH CURVED PATH (Catmull-Rom — fixes turn-teleport bug)
+// ============================================================
+const MAP_W = 32, MAP_H = 22;
+const waypoints = [
+  {x:-17, z:-2}, {x:-10, z:-2}, {x:-10, z:-7}, {x:-2, z:-7},
+  {x:-2, z:6}, {x:5, z:6}, {x:5, z:-2}, {x:11, z:-2},
+  {x:11, z:7}, {x:17, z:7}
+];
+const curvePts = waypoints.map(w => new THREE.Vector3(w.x, 0, w.z));
+const pathCurve = new THREE.CatmullRomCurve3(curvePts, false, 'catmullrom', 0.25);
+const PATH_LENGTH = pathCurve.getLength();
+
+// Pre-sample for tower placement check
+const pathSamples = [];
+for (let i = 0; i <= 400; i++){
+  pathSamples.push(pathCurve.getPointAt(i/400));
+}
+
+// Ground
+const groundGeo = new THREE.PlaneGeometry(MAP_W, MAP_H, 32, 22);
+const groundMat = new THREE.MeshStandardMaterial({
+  map: makeGroundTex(), color: 0xffffff, roughness: 0.95, metalness: 0.02
+});
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI/2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+// Path ribbon along curve
+function buildPathRibbon(curve, segments, width){
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  for (let i = 0; i <= segments; i++){
+    const t = i / segments;
+    const p = curve.getPointAt(t);
+    const tan = curve.getTangentAt(t);
+    const right = new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar(width/2);
+    positions.push(p.x - right.x, 0.015, p.z - right.z);
+    positions.push(p.x + right.x, 0.015, p.z + right.z);
+    uvs.push(0, t * (PATH_LENGTH/2));
+    uvs.push(1, t * (PATH_LENGTH/2));
+    if (i < segments){
+      const a = i*2, b = a+1, c = a+2, d = a+3;
+      indices.push(a, b, c, c, b, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+const pathWidth = 2.4;
+const pathGeo = buildPathRibbon(pathCurve, 240, pathWidth);
+const pathMat = new THREE.MeshStandardMaterial({
+  map: makePathTex(), color: 0xc8a888, roughness: 1.0, metalness: 0.0
+});
+const pathMesh = new THREE.Mesh(pathGeo, pathMat);
+pathMesh.receiveShadow = true;
+scene.add(pathMesh);
+
+// Path edges (subtle dark line)
+function buildPathEdge(side){
+  const positions = [];
+  for (let i = 0; i <= 240; i++){
+    const t = i / 240;
+    const p = pathCurve.getPointAt(t);
+    const tan = pathCurve.getTangentAt(t);
+    const right = new THREE.Vector3(-tan.z, 0, tan.x).normalize().multiplyScalar((pathWidth/2 + 0.05) * side);
+    positions.push(p.x + right.x, 0.025, p.z + right.z);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  return new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0x1a1410 }));
+}
+scene.add(buildPathEdge(1));
+scene.add(buildPathEdge(-1));
+
+const grid = new THREE.GridHelper(MAP_W, 32, 0x2d3878, 0x1f2a55);
+grid.position.y = 0.01;
+grid.material.opacity = 0.25;
+grid.material.transparent = true;
+scene.add(grid);
+
+// Border walls
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x282f5c, roughness: 0.85, metalness: 0.1 });
+[[0,MAP_H/2,MAP_W,0.5],[0,-MAP_H/2,MAP_W,0.5],[MAP_W/2,0,0.5,MAP_H],[-MAP_W/2,0,0.5,MAP_H]].forEach(([x,z,w,d])=>{
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(w, 0.7, d), wallMat);
+  wall.position.set(x, 0.35, z);
+  wall.castShadow = true; wall.receiveShadow = true;
+  scene.add(wall);
+});
+
+function isOnPath(x, z, margin = 0.6){
+  for (const p of pathSamples){
+    if (Math.hypot(x-p.x, z-p.z) < pathWidth/2 + margin) return true;
+  }
+  return false;
+}
+
+// Decorations
+const decoMat1 = new THREE.MeshStandardMaterial({ color: 0x2a3360, roughness: 0.85 });
+const decoMat2 = new THREE.MeshStandardMaterial({ color: 0x1e2647, roughness: 0.95 });
+const lampMat = new THREE.MeshStandardMaterial({ color: 0x444a70, roughness: 0.7, metalness: 0.5 });
+const lampGlowMat = new THREE.MeshStandardMaterial({ color: 0xfff5d0, emissive: 0xfff5d0, emissiveIntensity: 1.5 });
+for (let i=0; i<45; i++){
+  let x,z,tries=0;
+  do {
+    x = (Math.random()-0.5)*(MAP_W-2);
+    z = (Math.random()-0.5)*(MAP_H-2);
+    tries++;
+  } while ((isOnPath(x,z, 0.9) || (Math.abs(x)>14 && Math.abs(z)<3)) && tries<25);
+  if (tries>=25) continue;
+  const size = 0.25 + Math.random()*0.6;
+  const rock = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(size, 0),
+    Math.random()<0.5 ? decoMat1 : decoMat2
+  );
+  rock.position.set(x, size*0.4, z);
+  rock.rotation.set(Math.random()*Math.PI, Math.random()*Math.PI, Math.random()*Math.PI);
+  rock.castShadow = true; rock.receiveShadow = true;
+  scene.add(rock);
+}
+for (let i=0; i<8; i++){
+  let x,z,tries=0;
+  do {
+    x = (Math.random()-0.5)*(MAP_W-3);
+    z = (Math.random()-0.5)*(MAP_H-3);
+    tries++;
+  } while ((isOnPath(x,z, 1.5) || Math.abs(x)>13) && tries<25);
+  if (tries>=25) continue;
+  const post = new THREE.Group();
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.5, 6), lampMat);
+  pole.position.y = 1.25; pole.castShadow = true;
+  post.add(pole);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 10), lampGlowMat);
+  head.position.y = 2.55;
+  post.add(head);
+  // Outer glow halo
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.45, 12, 8),
+    new THREE.MeshBasicMaterial({ color: 0xfff5d0, transparent: true, opacity: 0.18 })
+  );
+  halo.position.y = 2.55;
+  post.add(halo);
+  const light = new THREE.PointLight(0xfff0c8, 2.6, 11, 1.0);
+  light.position.y = 2.55;
+  post.add(light);
+  // Soft warm disc on the ground beneath the lamp
+  const glowDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(2.6, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.13, depthWrite: false })
+  );
+  glowDisc.rotation.x = -Math.PI/2;
+  glowDisc.position.y = 0.022;
+  post.add(glowDisc);
+  post.position.set(x, 0, z);
+  scene.add(post);
+}
+
+// ============================================================
+// PORTALS
+// ============================================================
+const portalGroup = new THREE.Group();
+scene.add(portalGroup);
+
+function makePortal(x, z, color, label){
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.4, 0.18, 16, 40),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.4, roughness: 0.25, metalness: 0.6 })
+  );
+  ring.rotation.x = Math.PI/2;
+  ring.position.y = 1.6;
+  g.add(ring);
+  const disc = new THREE.Mesh(
+    new THREE.CircleGeometry(1.25, 32),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+  );
+  disc.rotation.x = Math.PI/2;
+  disc.position.y = 1.6;
+  g.add(disc);
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.25, 0.5, 1.6, 10),
+    new THREE.MeshStandardMaterial({ color: 0x1a2547, roughness: 0.6, metalness: 0.3 })
+  );
+  base.position.y = 0.8;
+  base.castShadow = true;
+  g.add(base);
+  const portalLight = new THREE.PointLight(color, 1.5, 6, 2);
+  portalLight.position.y = 1.6;
+  g.add(portalLight);
+  const cv = document.createElement('canvas');
+  cv.width = 384; cv.height = 96;
+  const cx = cv.getContext('2d');
+  cx.fillStyle = 'rgba(8,12,28,0.92)';
+  cx.fillRect(0,0,384,96);
+  cx.strokeStyle = '#'+color.toString(16).padStart(6,'0');
+  cx.lineWidth = 4;
+  cx.strokeRect(2,2,380,92);
+  cx.fillStyle = '#fff';
+  cx.font = 'bold 30px Segoe UI, sans-serif';
+  cx.textAlign = 'center';
+  cx.textBaseline = 'middle';
+  cx.fillText(label, 192, 48);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  sprite.scale.set(4, 1, 1);
+  sprite.position.y = 3.6;
+  g.add(sprite);
+  const partGeo = new THREE.BufferGeometry();
+  const N = 60;
+  const pos = new Float32Array(N*3);
+  for (let i=0;i<N;i++){
+    const a = (i/N)*Math.PI*2;
+    pos[i*3] = Math.cos(a)*1.4;
+    pos[i*3+1] = 1.6 + (Math.random()-0.5)*0.5;
+    pos[i*3+2] = Math.sin(a)*1.4;
+  }
+  partGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const points = new THREE.Points(partGeo,
+    new THREE.PointsMaterial({ color, size: 0.13, transparent: true, opacity: 0.95, sizeAttenuation: true })
+  );
+  g.add(points);
+  g.userData = { ring, disc, points, baseColor: color };
+  portalGroup.add(g);
+  return g;
+}
+
+const exitPortal = makePortal(-14, 9, 0xffd84a, 'VIBE JAM 2026 →');
+exitPortal.userData.action = () => {
+  location.href = 'https://vibejam.cc/portal/2026?' + buildForward();
+};
+
+let startPortal = null;
+if (VIBE.fromPortal && VIBE.ref) {
+  startPortal = makePortal(14, 9, 0xff5edc, '← BACK');
+  startPortal.userData.action = () => {
+    let target = VIBE.ref;
+    if (!/^https?:\/\//i.test(target)) target = 'https://' + target;
+    const sep = target.includes('?') ? '&' : '?';
+    location.href = target + sep + buildForward();
+  };
+}
+
+// ============================================================
+// DIFFICULTY SETTINGS
+// ============================================================
+const DIFFICULTY = {
+  easy:   { startMoney: 500, startLives: 30, rewardMul: 1.5, hpMul: 0.85, hpScale: 0.10, label: 'Easy' },
+  medium: { startMoney: 300, startLives: 20, rewardMul: 1.0, hpMul: 1.00, hpScale: 0.13, label: 'Medium' },
+  hard:   { startMoney: 200, startLives: 15, rewardMul: 0.7, hpMul: 1.20, hpScale: 0.18, label: 'Hard' },
+};
+let chosenDifficulty = 'medium';
+
+// ============================================================
+// TOWER & ZOMBIE DEFINITIONS
+// ============================================================
+const TOWERS = {
+  gunner:  { name:'Gunner',   cost:50,  range:6.5, dmg:7,  fire:0.5,  types:['bullet'],          color:0x5edcff, icon:'🔫', hotkey:'1', desc:'Fast cheap bullets. Hits umbrella.' },
+  sniper:  { name:'Sniper',   cost:200, range:14,  dmg:55, fire:1.6,  types:['sniper','bullet'], color:0xff5e5e, icon:'🎯', hotkey:'2', sees:true, desc:'Long range. Sees & kills invisible.' },
+  mortar:  { name:'Mortar',   cost:250, range:10,  dmg:32, fire:2.2,  types:['bomb'],            color:0xffa84a, icon:'💣', hotkey:'3', aoe:2.4, desc:'Splash damage. Breaks shields.' },
+  minigun: { name:'Minigun',  cost:300, range:5,   dmg:3,  fire:0.1,  types:['bullet'],          color:0xff8a3d, icon:'🌀', hotkey:'4', desc:'Insanely fast bullet stream.' },
+  laser:   { name:'Laser',    cost:280, range:7,   dmg:1.2,fire:0.05, types:['bullet'],          color:0xff3dc7, icon:'⚡', hotkey:'5', beam:true, desc:'Continuous beam DPS.' },
+  frost:   { name:'Frost',    cost:120, range:5.5, dmg:0,  fire:0.4,  types:['bullet'],          color:0x8ad4ff, icon:'❄️', hotkey:'6', slow:0.45, slowDur:1.6, desc:'Slows enemies. Synergy.' },
+  flamer:  { name:'Flamer',   cost:180, range:4.2, dmg:4,  fire:0.12, types:['bullet'],          color:0xff5e2e, icon:'🔥', hotkey:'7', burn:6, burnDur:2, desc:'Burns over time. Short range.' },
+  tesla:   { name:'Tesla',    cost:380, range:6.5, dmg:18, fire:0.8,  types:['bullet'],          color:0xc77dff, icon:'☇',  hotkey:'8', chain:3, desc:'Lightning chains 3 enemies.' },
+  recon:   { name:'Recon',    cost:300, range:7,   dmg:0,  fire:1,    types:[],                  color:0x7dffb9, icon:'📡', hotkey:'9', aura:true, desc:'Buffs nearby towers — bypass shield/umbrella, see invisible.' },
+  cannon:  { name:'Cannon',   cost:550, range:11,  dmg:90, fire:2.8,  types:['bomb'],            color:0xff7700, icon:'💥', hotkey:'0', aoe:3.2, desc:'Heavy AoE. Breaks shields.' },
+};
+
+// Upgrade multipliers per level (1, 2, 3)
+const LVL_DMG    = [1.0, 1.7, 3.0];
+const LVL_RANGE  = [1.0, 1.15, 1.3];
+const LVL_FIRE   = [1.0, 0.85, 0.7];
+const LVL_AOE    = [1.0, 1.15, 1.35];
+const LVL_BURN   = [1.0, 1.7, 3.0];
+const LVL_COST_MUL = [1.0, 0.7, 1.5];
+
+function upgradeCost(type, currentLevel){
+  if (currentLevel >= 3) return null;
+  return Math.floor(TOWERS[type].cost * LVL_COST_MUL[currentLevel]);
+}
+function totalInvested(type, level){
+  let total = TOWERS[type].cost;
+  for (let i = 1; i < level; i++) total += Math.floor(TOWERS[type].cost * LVL_COST_MUL[i]);
+  return total;
+}
+function sellValue(type, level){
+  return Math.floor(totalInvested(type, level) * 0.6);
+}
+function towerStat(tower, statName){
+  const def = tower.userData.def;
+  const lvl = tower.userData.level;
+  const idx = lvl - 1;
+  if (statName === 'dmg') return def.dmg * LVL_DMG[idx];
+  if (statName === 'range') return def.range * LVL_RANGE[idx];
+  if (statName === 'fire') return def.fire * LVL_FIRE[idx];
+  if (statName === 'aoe') return def.aoe ? def.aoe * LVL_AOE[idx] : null;
+  if (statName === 'burn') return def.burn ? def.burn * LVL_BURN[idx] : null;
+  if (statName === 'chain') return def.chain ? def.chain + (lvl-1) : null;
+  if (statName === 'slow') return def.slow ? Math.min(0.7, def.slow + (lvl-1)*0.08) : null;
+  return def[statName];
+}
+
+const ZOMBIES = {
+  walker:    { name:'Walker',     hp:35,  speed:1.5, reward:5,  color:0x8ec27a, scale:1,   canCrawl:true },
+  runner:    { name:'Runner',     hp:22,  speed:3.2, reward:7,  color:0x7adcc8, scale:0.9, canCrawl:true },
+  crawler:   { name:'Crawler',    hp:25,  speed:0.9, reward:3,  color:0x6b9b5c, scale:0.5, low:true, only:'bomb' },
+  tank:      { name:'Tank',       hp:280, speed:0.8, reward:35, color:0x4a6e4a, scale:1.3, armor:0.3 },
+  shielded:  { name:'Shielded',   hp:120, speed:1.3, reward:18, color:0x9aaecc, scale:1,   shield:true },
+  umbrella:  { name:'Umbrella',   hp:120, speed:1.3, reward:18, color:0x4a6cb0, scale:1,   umbrella:true },
+  invisible: { name:'Invisible',  hp:65,  speed:2.0, reward:22, color:0xb8d8ff, scale:1,   invis:true },
+  speedster: { name:'Speedster',  hp:35,  speed:4.5, reward:15, color:0xffe45e, scale:0.85 },
+  brute:     { name:'Brute',      hp:520, speed:0.6, reward:55, color:0x6d4d33, scale:1.7, armor:0.4 },
+  healer:    { name:'Healer',     hp:90,  speed:1.2, reward:25, color:0xff8aa8, scale:1.1, heals:true },
+  spitter:   { name:'Spitter',    hp:75,  speed:1.4, reward:18, color:0x8aff7d, scale:1 },
+  exploder:  { name:'Exploder',   hp:55,  speed:1.7, reward:20, color:0xff5b3a, scale:1,   explodes:true },
+  phantom:   { name:'Phantom',    hp:55,  speed:3.0, reward:30, color:0xc8b8ff, scale:0.95,invis:true },
+  carrier:     { name:'Carrier',    hp:1100,speed:1.0, reward:120,color:0x5a3e2a, scale:1.6, isCar:true, spawnsOnDeath:['walker','walker','runner','runner','shielded'], armor:0.2 },
+  brute_king:  { name:'BRUTE KING', hp:1500,speed:0.9, reward:180,color:0x8b3a1a, scale:1.9, armor:0.4, isMiniBoss:true, healsSelf:true, spawnsOnDeath:['walker','walker','walker','walker','runner','runner','shielded'] },
+  boss:        { name:'WARLORD',    hp:2400,speed:0.7, reward:300,color:0x6e1818, scale:2.2, armor:0.5, isBoss:true, healsSelf:true, spawnsOnDeath:['walker','walker','runner','runner','runner','shielded','shielded','umbrella','exploder'] },
+  necromancer: { name:'NECROMANCER',hp:1800,speed:1.1, reward:380,color:0x6a1a8a, scale:1.9, armor:0.3, isBoss:true, summons:true, summonInterval:4, spawnsOnDeath:['crawler','crawler','crawler','crawler','invisible','invisible','phantom','phantom','crawler','crawler'] },
+  titan:       { name:'TITAN',      hp:4500,speed:0.5, reward:550,color:0x3a1a1a, scale:2.7, armor:0.6, isBoss:true, healsSelf:true, spawnsOnDeath:['tank','tank','brute','speedster','speedster','healer','shielded','shielded','umbrella','umbrella','runner','runner','exploder','exploder'] },
+};
+
+// ============================================================
+// TOWER MESH FACTORY — more detail
+// ============================================================
+function makeTower(type){
+  const def = TOWERS[type];
+  const g = new THREE.Group();
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x252d54, roughness: 0.85, metalness: 0.05 });
+  const stoneTop = new THREE.MeshStandardMaterial({ color: 0x303a6e, roughness: 0.7, metalness: 0.15 });
+  const baseLow = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.78, 0.25, 16), stoneMat);
+  baseLow.position.y = 0.125; baseLow.castShadow = true; baseLow.receiveShadow = true;
+  g.add(baseLow);
+  const baseMid = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 0.3, 16), stoneTop);
+  baseMid.position.y = 0.4; baseMid.castShadow = true; baseMid.receiveShadow = true;
+  g.add(baseMid);
+  const glow = new THREE.Mesh(
+    new THREE.TorusGeometry(0.45, 0.04, 8, 24),
+    new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 1.5 })
+  );
+  glow.rotation.x = Math.PI/2;
+  glow.position.y = 0.55;
+  g.add(glow);
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.12, roughness: 0.45, metalness: 0.55 });
+  const detailMat = new THREE.MeshStandardMaterial({ color: 0x1a2040, roughness: 0.6, metalness: 0.4 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 0.6, roughness: 0.3 });
+
+  let body, head;
+  if (type==='sniper'){
+    body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.5, 1.0, 10), bodyMat);
+    body.position.y = 1.05;
+    head = new THREE.Group();
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 1.7, 10), detailMat);
+    barrel.position.set(0, 0, 0.85); barrel.rotation.x = Math.PI/2;
+    head.add(barrel);
+    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.3, 10), detailMat);
+    scope.position.set(0, 0.18, 0.2); scope.rotation.x = Math.PI/2;
+    head.add(scope);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.08, 10), accentMat);
+    lens.position.set(0, 0.18, 0.36);
+    head.add(lens);
+    head.position.y = 1.55;
+  } else if (type==='mortar' || type==='cannon'){
+    body = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 12, 0, Math.PI*2, 0, Math.PI/2), bodyMat);
+    body.position.y = 0.85;
+    head = new THREE.Group();
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.0, 12), detailMat);
+    tube.position.set(0, 0.4, 0.35); tube.rotation.x = -0.7;
+    head.add(tube);
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.12, 12), accentMat);
+    muzzle.position.set(0, 0.7, 0.7); muzzle.rotation.x = -0.7;
+    head.add(muzzle);
+    head.position.y = 0.6;
+  } else if (type==='minigun'){
+    body = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.7, 12), bodyMat);
+    body.position.y = 0.85;
+    head = new THREE.Group();
+    for (let i=0;i<6;i++){
+      const a = (i/6)*Math.PI*2;
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 8), detailMat);
+      barrel.position.set(Math.cos(a)*0.13, 0, Math.sin(a)*0.13 + 0.45);
+      barrel.rotation.x = Math.PI/2;
+      head.add(barrel);
+    }
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.15, 12), accentMat);
+    cap.position.set(0, 0, 0.85); cap.rotation.x = Math.PI/2;
+    head.add(cap);
+    head.position.y = 1.1;
+  } else if (type==='laser'){
+    body = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), bodyMat);
+    body.position.y = 1.0;
+    head = new THREE.Group();
+    const emitter = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.7, 12), detailMat);
+    emitter.position.set(0, 0, 0.4); emitter.rotation.x = Math.PI/2;
+    head.add(emitter);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), accentMat);
+    tip.position.set(0, 0, 0.75);
+    head.add(tip);
+    head.position.y = 1.0;
+  } else if (type==='frost'){
+    body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), bodyMat);
+    body.position.y = 1.0;
+    head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.27, 0), accentMat);
+    head.position.y = 1.55;
+  } else if (type==='flamer'){
+    body = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.5, 0.85, 10), bodyMat);
+    body.position.y = 0.92;
+    head = new THREE.Group();
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.22, 0.55, 10), detailMat);
+    nozzle.position.set(0, 0, 0.4); nozzle.rotation.x = Math.PI/2;
+    head.add(nozzle);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.5, 10), detailMat);
+    tank.position.set(-0.25, -0.05, -0.2); tank.rotation.x = 0.3;
+    head.add(tank);
+    head.position.y = 1.1;
+  } else if (type==='tesla'){
+    body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.2, 10), bodyMat);
+    body.position.y = 1.1;
+    head = new THREE.Group();
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 14),
+      new THREE.MeshStandardMaterial({ color: def.color, emissive: def.color, emissiveIntensity: 1.2, roughness: 0.2 }));
+    head.add(orb);
+    for (let i=0;i<3;i++){
+      const a = (i/3)*Math.PI*2;
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 6), detailMat);
+      ant.position.set(Math.cos(a)*0.32, 0.25, Math.sin(a)*0.32);
+      ant.rotation.z = Math.cos(a)*0.4; ant.rotation.x = Math.sin(a)*0.4;
+      head.add(ant);
+    }
+    head.position.y = 1.85;
+  } else if (type==='recon'){
+    body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.45, 1.1, 10), bodyMat);
+    body.position.y = 1.05;
+    head = new THREE.Group();
+    const dish = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.35, 16, 1, true), accentMat);
+    dish.rotation.z = 0.6;
+    head.add(dish);
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.3, 8), detailMat);
+    stem.position.set(0.2, -0.05, 0); stem.rotation.z = -0.6;
+    head.add(stem);
+    head.position.y = 1.7;
+  } else { // gunner
+    body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.55), bodyMat);
+    body.position.y = 0.95;
+    head = new THREE.Group();
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.85, 10), detailMat);
+    barrel.position.set(0, 0, 0.45); barrel.rotation.x = Math.PI/2;
+    head.add(barrel);
+    const sight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.15), detailMat);
+    sight.position.set(0, 0.13, 0.05);
+    head.add(sight);
+    head.position.y = 1.15;
+  }
+  body.castShadow = true;
+  if (head){ head.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.add(head); }
+  g.add(body);
+
+  if (def.aura){
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(def.range-0.1, def.range, 64),
+      new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
+    );
+    aura.rotation.x = -Math.PI/2;
+    aura.position.y = 0.04;
+    g.add(aura);
+    g.userData.aura = aura;
+  }
+
+  g.userData.head = head;
+  g.userData.body = body;
+  g.userData.def = def;
+  g.userData.type = type;
+  g.userData.level = 1;
+  g.userData.lastFire = 0;
+  g.userData.spawnT = 0;
+  g.scale.setScalar(0.01);
+  return g;
+}
+
+function applyTowerLevel(tower){
+  const lvl = tower.userData.level;
+  if (tower.userData.lvlMarker) tower.remove(tower.userData.lvlMarker);
+  const marker = new THREE.Group();
+  for (let i = 0; i < lvl; i++){
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.7 + i*0.07, 0.025, 6, 16),
+      new THREE.MeshStandardMaterial({ color: 0xffd84a, emissive: 0xffd84a, emissiveIntensity: 0.8 })
+    );
+    ring.rotation.x = Math.PI/2;
+    ring.position.y = 0.15 + i*0.04;
+    marker.add(ring);
+  }
+  tower.add(marker);
+  tower.userData.lvlMarker = marker;
+  if (tower.userData.body && tower.userData.body.material){
+    tower.userData.body.material.emissiveIntensity = 0.12 + (lvl-1)*0.18;
+  }
+  if (tower.userData.def.aura){
+    const newRange = towerStat(tower, 'range');
+    tower.remove(tower.userData.aura);
+    const aura = new THREE.Mesh(
+      new THREE.RingGeometry(newRange-0.1, newRange, 64),
+      new THREE.MeshBasicMaterial({ color: tower.userData.def.color, transparent: true, opacity: 0.15, side: THREE.DoubleSide })
+    );
+    aura.rotation.x = -Math.PI/2;
+    aura.position.y = 0.04;
+    tower.add(aura);
+    tower.userData.aura = aura;
+  }
+}
+
+// ============================================================
+// ZOMBIE MESH FACTORY — more detail
+// ============================================================
+function makeZombie(type){
+  const def = ZOMBIES[type];
+  const g = new THREE.Group();
+  const s = def.scale;
+  const mat = new THREE.MeshStandardMaterial({
+    color: def.color,
+    roughness: 0.65, metalness: 0.05,
+    transparent: !!def.invis,
+    opacity: def.invis ? 0.28 : 1
+  });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.9 });
+
+  if (def.isCar){
+    const carBody = new THREE.Group();
+    const bodyM = new THREE.Mesh(new THREE.BoxGeometry(2*s, 0.8*s, 1.2*s), mat);
+    bodyM.position.y = 0.6*s; bodyM.castShadow = true; carBody.add(bodyM);
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.2*s, 0.6*s, 1.0*s), mat);
+    cabin.position.set(-0.1*s, 1.3*s, 0); cabin.castShadow = true; carBody.add(cabin);
+    const winMat = new THREE.MeshStandardMaterial({ color: 0x202428, roughness: 0.2, metalness: 0.8 });
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.1*s, 0.45*s, 1.02*s), winMat);
+    win.position.set(-0.1*s, 1.35*s, 0);
+    carBody.add(win);
+    const wheels = [];
+    [[-0.7,-0.6],[-0.7,0.6],[0.7,-0.6],[0.7,0.6]].forEach(([wx,wz])=>{
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.32*s, 0.32*s, 0.25*s, 14), dark);
+      w.rotation.x = Math.PI/2;
+      w.position.set(wx*s, 0.32*s, wz*s);
+      w.castShadow = true;
+      carBody.add(w);
+      wheels.push(w);
+    });
+    const lhead = new THREE.Mesh(new THREE.SphereGeometry(0.1*s, 8, 6),
+      new THREE.MeshStandardMaterial({ color: 0xffeec0, emissive: 0xffeec0, emissiveIntensity: 1.4 }));
+    lhead.position.set(1.0*s, 0.6*s, 0.4*s); carBody.add(lhead);
+    const rhead = lhead.clone(); rhead.position.set(1.0*s, 0.6*s, -0.4*s); carBody.add(rhead);
+    // Forward beam glow
+    const beam = new THREE.PointLight(0xffeec0, 0.8, 4, 2);
+    beam.position.set(1.4*s, 0.6*s, 0);
+    carBody.add(beam);
+    // Rotate so car's natural +X front becomes the zombie's natural +Z forward
+    carBody.rotation.y = -Math.PI/2;
+    g.add(carBody);
+    g.userData.wheels = wheels;
+  } else if (def.isBoss || def.isMiniBoss){
+    const bodyM = new THREE.Mesh(new THREE.CapsuleGeometry(0.6*s, 1.2*s, 8, 14), mat);
+    bodyM.position.y = 1.2*s; bodyM.castShadow = true; g.add(bodyM);
+    const headColor = type==='necromancer' ? 0x2a063a : (type==='titan' ? 0x1a0a0a : 0x2a0606);
+    const headEmissive = type==='necromancer' ? 0xc030ff : (type==='titan' ? 0xff5500 : 0xff3030);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.5*s, 18, 14),
+      new THREE.MeshStandardMaterial({ color: headColor, emissive: headEmissive, emissiveIntensity: 0.9, roughness: 0.4 }));
+    head.position.y = 2.3*s; head.castShadow = true; g.add(head);
+    // Glowing eyes
+    const eyeColor = type==='necromancer' ? 0xff5edc : (type==='titan' ? 0xffaa00 : 0xffff00);
+    for (let i=-1;i<=1;i+=2){
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.07*s, 8, 6),
+        new THREE.MeshStandardMaterial({ color: eyeColor, emissive: eyeColor, emissiveIntensity: 2 }));
+      eye.position.set(i*0.18*s, 2.4*s, 0.4*s);
+      g.add(eye);
+    }
+    // Side spikes
+    for (let i=-1;i<=1;i+=2){
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.2*s, 0.6*s, 6), mat);
+      spike.position.set(i*0.6*s, 1.7*s, 0);
+      spike.rotation.z = i*0.5;
+      spike.castShadow = true; g.add(spike);
+    }
+    // Crown
+    if (type === 'necromancer'){
+      // Hovering purple orb above head
+      const orb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.25*s, 16, 12),
+        new THREE.MeshStandardMaterial({ color: 0xff5edc, emissive: 0xff5edc, emissiveIntensity: 1.6, roughness: 0.2, transparent: true, opacity: 0.85 })
+      );
+      orb.position.y = 3.3*s;
+      g.add(orb);
+      g.userData.orb = orb;
+      // Aura ring
+      const auraRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.9*s, 1.0*s, 32),
+        new THREE.MeshBasicMaterial({ color: 0xff5edc, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+      );
+      auraRing.rotation.x = -Math.PI/2;
+      auraRing.position.y = 0.06;
+      g.add(auraRing);
+      g.userData.auraRing = auraRing;
+      // Necromancer point light
+      const necroLight = new THREE.PointLight(0xff5edc, 1.8, 6, 1.5);
+      necroLight.position.y = 2.5*s;
+      g.add(necroLight);
+    } else if (type === 'titan'){
+      // Bigger horns + chest spikes
+      for (let i=-1;i<=1;i+=2){
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.13*s, 0.55*s, 6), mat);
+        horn.position.set(i*0.25*s, 2.85*s, 0);
+        horn.rotation.z = i*0.3;
+        horn.castShadow = true; g.add(horn);
+      }
+      // Heavy base armor
+      const armor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.85*s, 0.95*s, 0.5*s, 12),
+        new THREE.MeshStandardMaterial({ color: 0x2a1010, roughness: 0.85, metalness: 0.3 })
+      );
+      armor.position.y = 0.55*s; armor.castShadow = true; g.add(armor);
+      // Glowing chest core
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.2*s, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xff3300, emissive: 0xff5500, emissiveIntensity: 2 }));
+      core.position.set(0, 1.4*s, 0.5*s);
+      g.add(core);
+      g.userData.core = core;
+    } else {
+      // WARLORD / BRUTE KING — fire crown
+      for (let i=0;i<5;i++){
+        const a = (i/5)*Math.PI*2;
+        const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07*s, 0.3*s, 5),
+          new THREE.MeshStandardMaterial({ color: 0xff5511, emissive: 0xff3300, emissiveIntensity: 0.8 }));
+        sp.position.set(Math.cos(a)*0.4*s, 2.7*s, Math.sin(a)*0.4*s);
+        g.add(sp);
+      }
+    }
+  } else if (def.low){
+    const bodyM = new THREE.Mesh(new THREE.BoxGeometry(0.7*s, 0.28*s, 1.0*s), mat);
+    bodyM.position.y = 0.14*s; bodyM.castShadow = true; g.add(bodyM);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22*s, 10, 8), mat);
+    head.position.set(0, 0.27*s, 0.45*s); head.castShadow = true; g.add(head);
+    for (let i=-1;i<=1;i+=2){
+      const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07*s, 0.4*s, 4, 6), mat);
+      arm.position.set(i*0.25*s, 0.18*s, 0.15*s);
+      arm.rotation.z = -i*0.4; arm.rotation.x = 0.5;
+      g.add(arm);
+    }
+  } else {
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.32*s, 0.55*s, 6, 10), mat);
+    torso.position.y = 0.95*s; torso.castShadow = true; g.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27*s, 14, 10), mat);
+    head.position.y = 1.6*s; head.castShadow = true; g.add(head);
+    const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.1*s, 0.55*s, 4, 6), mat);
+    armR.position.set(0.42*s, 1.0*s, 0); armR.rotation.z = -0.18;
+    armR.castShadow = true; g.add(armR);
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.1*s, 0.55*s, 4, 6), mat);
+    armL.position.set(-0.42*s, 1.0*s, 0); armL.rotation.z = 0.18;
+    armL.castShadow = true; g.add(armL);
+    const legR = new THREE.Mesh(new THREE.CapsuleGeometry(0.12*s, 0.5*s, 4, 6), mat);
+    legR.position.set(0.18*s, 0.35*s, 0); legR.castShadow = true; g.add(legR);
+    const legL = new THREE.Mesh(new THREE.CapsuleGeometry(0.12*s, 0.5*s, 4, 6), mat);
+    legL.position.set(-0.18*s, 0.35*s, 0); legL.castShadow = true; g.add(legL);
+    for (let i=-1;i<=1;i+=2){
+      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04*s, 6, 5),
+        new THREE.MeshStandardMaterial({ color: 0xff0000, emissive: 0xff2200, emissiveIntensity: 2 }));
+      eye.position.set(i*0.1*s, 1.65*s, 0.22*s);
+      g.add(eye);
+    }
+    g.userData.armR = armR; g.userData.armL = armL;
+    g.userData.legR = legR; g.userData.legL = legL;
+    g.userData.torso = torso;
+
+    if (def.shield){
+      const shield = new THREE.Mesh(
+        new THREE.BoxGeometry(0.85*s, 1.0*s, 0.08*s),
+        new THREE.MeshStandardMaterial({ color: 0xc0c8e0, metalness: 0.8, roughness: 0.25 })
+      );
+      shield.position.set(0, 1.0*s, 0.45*s);
+      shield.castShadow = true;
+      const crossV = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12*s, 0.7*s, 0.02*s),
+        new THREE.MeshStandardMaterial({ color: 0x404a70, metalness: 0.6 })
+      );
+      crossV.position.z = 0.05*s;
+      shield.add(crossV);
+      const crossH = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6*s, 0.12*s, 0.02*s),
+        new THREE.MeshStandardMaterial({ color: 0x404a70, metalness: 0.6 })
+      );
+      crossH.position.z = 0.05*s;
+      shield.add(crossH);
+      g.add(shield);
+    }
+    if (def.umbrella){
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04*s, 0.04*s, 0.9*s, 6),
+        new THREE.MeshStandardMaterial({ color: 0x3a2a18 })
+      );
+      handle.position.set(0.3*s, 1.7*s, 0);
+      g.add(handle);
+      const top = new THREE.Mesh(
+        new THREE.ConeGeometry(0.7*s, 0.5*s, 14, 1, true),
+        new THREE.MeshStandardMaterial({ color: 0x2a1a3a, side: THREE.DoubleSide, roughness: 0.5 })
+      );
+      top.position.set(0.3*s, 2.15*s, 0);
+      top.castShadow = true;
+      g.add(top);
+    }
+    if (def.heals){
+      const cross = new THREE.Mesh(
+        new THREE.BoxGeometry(0.18*s, 0.5*s, 0.05*s),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xff5e8a, emissiveIntensity: 0.8 })
+      );
+      cross.position.set(0, 1.0*s, 0.36*s);
+      g.add(cross);
+      const cross2 = cross.clone();
+      cross2.scale.set(2.8, 1, 1);
+      g.add(cross2);
+    }
+  }
+
+  const barH = ((def.isBoss || def.isMiniBoss) ? 3.6*s : (def.low ? 0.7 : 2.4*s));
+  const barBg = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.0, 0.12),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.7 })
+  );
+  barBg.position.y = barH;
+  g.add(barBg);
+  const bar = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.96, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0x4dff77 })
+  );
+  bar.position.y = barH; bar.position.z = 0.001;
+  g.add(bar);
+
+  g.userData = { ...g.userData, def, type, hp: def.hp, maxHp: def.hp, bodyMat: mat, bar, barBg, alive: true };
+  return g;
+}
+
+// ============================================================
+// GAME STATE
+// ============================================================
+const state = {
+  money: 300, lives: 20, wave: 0, score: 0,
+  diff: DIFFICULTY.medium,
+  selectedTowerType: null,
+  selectedTowerInstance: null,
+  towers: [], zombies: [], projectiles: [], particles: [],
+  waveActive: false,
+  waveQueue: [], spawnTimer: 0,
+  betweenWaves: 4,
+  gameOver: false,
+  started: false,
+  speed: 1,
+};
+
+// ============================================================
+// HUD ELEMENTS
+// ============================================================
+const $money = document.getElementById('money');
+const $lives = document.getElementById('lives');
+const $wave = document.getElementById('wave');
+const $score = document.getElementById('score');
+const $shop = document.getElementById('shop');
+const $infoTitle = document.getElementById('info-title');
+const $infoBody = document.getElementById('info-body');
+const $infoHint = document.getElementById('info-hint');
+const $banner = document.getElementById('wave-banner');
+const $portalPrompt = document.getElementById('portal-prompt');
+const $message = document.getElementById('message');
+const $msgTitle = document.getElementById('msg-title');
+const $msgBody = document.getElementById('msg-body');
+const $toast = document.getElementById('toast');
+const $tp = document.getElementById('tower-panel');
+const $controls = document.getElementById('controls');
+
+function updateHud(){
+  $money.textContent = state.money;
+  $lives.textContent = state.lives;
+  $wave.textContent = state.wave;
+  $score.textContent = state.score;
+  document.querySelectorAll('.tower-btn').forEach(btn => {
+    const t = btn.dataset.type;
+    if (state.money < TOWERS[t].cost) btn.classList.add('locked');
+    else btn.classList.remove('locked');
+  });
+  if (state.selectedTowerInstance) refreshTowerPanel();
+}
+
+function buildShop(){
+  Object.entries(TOWERS).forEach(([key, def]) => {
+    const btn = document.createElement('div');
+    btn.className = 'tower-btn';
+    btn.dataset.type = key;
+    btn.style.setProperty('--accent', '#'+def.color.toString(16).padStart(6,'0'));
+    btn.innerHTML = `
+      <span class="tower-key">${def.hotkey}</span>
+      <div class="tower-icon">${def.icon}</div>
+      <div class="tower-name">${def.name}</div>
+      <div class="tower-cost">$${def.cost}</div>
+    `;
+    btn.addEventListener('click', (e) => { selectTowerType(key); e.stopPropagation(); });
+    btn.addEventListener('mouseenter', () => showTowerInfo(key));
+    $shop.appendChild(btn);
+  });
+}
+buildShop();
+
+function selectTowerType(type){
+  if (state.money < TOWERS[type].cost){ toast('Not enough cash for ' + TOWERS[type].name); return; }
+  if (state.selectedTowerType === type){
+    state.selectedTowerType = null;
+    document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+    setPreview(null);
+    return;
+  }
+  state.selectedTowerType = type;
+  if (state.selectedTowerInstance) deselectTowerInstance();
+  document.querySelectorAll('.tower-btn').forEach(b => b.classList.toggle('selected', b.dataset.type === type));
+  showTowerInfo(type);
+  setPreview(type);
+}
+
+function showTowerInfo(type){
+  const def = TOWERS[type];
+  $infoTitle.textContent = def.name + ' — $' + def.cost;
+  $infoBody.textContent = def.desc;
+  const stats = [];
+  if (def.dmg) stats.push(`DMG ${def.dmg}`);
+  if (def.range) stats.push(`Range ${def.range.toFixed(1)}`);
+  if (def.fire) stats.push(`Fire ${def.fire.toFixed(2)}s`);
+  if (def.aoe) stats.push(`AoE ${def.aoe}`);
+  if (def.chain) stats.push(`Chain ${def.chain}`);
+  $infoHint.innerHTML = '<b>' + stats.join(' • ') + '</b>';
+}
+
+function toast(msg, good=false){
+  $toast.textContent = msg;
+  $toast.classList.add('show');
+  $toast.classList.toggle('good', good);
+  clearTimeout(toast._t);
+  toast._t = setTimeout(()=> $toast.classList.remove('show'), 2000);
+}
+
+function showBanner(text, sub=''){
+  $banner.innerHTML = text + (sub ? `<span class="sub">${sub}</span>` : '');
+  $banner.classList.add('show');
+  clearTimeout(showBanner._t);
+  showBanner._t = setTimeout(() => $banner.classList.remove('show'), 1900);
+}
+
+// ============================================================
+// SPEED CONTROLS
+// ============================================================
+document.querySelectorAll('.speed-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const sp = parseInt(btn.dataset.speed);
+    state.speed = sp;
+    document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b === btn));
+  });
+});
+
+// ============================================================
+// PLACEMENT — RAYCASTING & PREVIEW
+// ============================================================
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+const mousePoint = new THREE.Vector3();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+
+let placePreview = null;
+function setPreview(type){
+  if (placePreview){ scene.remove(placePreview); placePreview = null; }
+  if (!type) return;
+  placePreview = makeTower(type);
+  placePreview.scale.setScalar(1);
+  const rangeRing = new THREE.Mesh(
+    new THREE.RingGeometry(TOWERS[type].range-0.05, TOWERS[type].range, 64),
+    new THREE.MeshBasicMaterial({ color: TOWERS[type].color, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+  );
+  rangeRing.rotation.x = -Math.PI/2;
+  rangeRing.position.y = 0.04;
+  placePreview.add(rangeRing);
+  placePreview.userData.preview = true;
+  placePreview.userData.rangeRing = rangeRing;
+  placePreview.traverse(o => {
+    if (o.isMesh){
+      o.material = o.material.clone();
+      if (!o.material.transparent) o.material.transparent = true;
+      o.material.opacity = 0.65;
+      o.castShadow = false;
+    }
+  });
+  scene.add(placePreview);
+}
+
+window.addEventListener('mousemove', (e) => {
+  pointer.x = (e.clientX / innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / innerHeight) * 2 + 1;
+  raycaster.setFromCamera(pointer, camera);
+  raycaster.ray.intersectPlane(groundPlane, mousePoint);
+  if (placePreview){
+    const x = Math.round(mousePoint.x);
+    const z = Math.round(mousePoint.z);
+    placePreview.position.set(x, 0, z);
+    const valid = canPlaceAt(x, z);
+    if (placePreview.userData.rangeRing){
+      placePreview.userData.rangeRing.material.color.setHex(valid ? TOWERS[state.selectedTowerType].color : 0xff3333);
+    }
+  }
+});
+
+function canPlaceAt(x, z){
+  if (Math.abs(x) > MAP_W/2 - 1 || Math.abs(z) > MAP_H/2 - 1) return false;
+  if (isOnPath(x, z)) return false;
+  for (const t of state.towers){
+    if (Math.hypot(t.position.x - x, t.position.z - z) < 1.2) return false;
+  }
+  if (Math.hypot(exitPortal.position.x - x, exitPortal.position.z - z) < 2) return false;
+  if (startPortal && Math.hypot(startPortal.position.x - x, startPortal.position.z - z) < 2) return false;
+  return true;
+}
+
+function getTowerAtPoint(point){
+  for (const t of state.towers){
+    if (Math.hypot(t.position.x - point.x, t.position.z - point.z) < 0.85){
+      return t;
+    }
+  }
+  return null;
+}
+
+window.addEventListener('click', (e) => {
+  if (!state.started || state.gameOver) return;
+  if (e.target.closest('#shop') || e.target.closest('#info') || e.target.closest('#controls')
+      || e.target.closest('#tower-panel') || e.target.closest('#hud') || e.target.closest('#welcome')
+      || e.target.closest('#message')) return;
+
+  raycaster.setFromCamera(pointer, camera);
+  raycaster.ray.intersectPlane(groundPlane, mousePoint);
+
+  const portalHit = checkPortalClick();
+  if (portalHit){ portalHit.userData.action(); return; }
+
+  const hit = getTowerAtPoint(mousePoint);
+  if (hit){
+    selectTowerInstance(hit);
+    state.selectedTowerType = null;
+    document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+    setPreview(null);
+    return;
+  }
+
+  if (state.selectedTowerInstance && !state.selectedTowerType){
+    deselectTowerInstance();
+    return;
+  }
+
+  if (!state.selectedTowerType) return;
+  const x = Math.round(mousePoint.x);
+  const z = Math.round(mousePoint.z);
+  const def = TOWERS[state.selectedTowerType];
+  if (state.money < def.cost){ toast('Not enough cash'); return; }
+  if (!canPlaceAt(x, z)){ toast('Cannot place there'); return; }
+  const t = makeTower(state.selectedTowerType);
+  t.position.set(x, 0, z);
+  applyTowerLevel(t);
+  scene.add(t);
+  state.towers.push(t);
+  state.money -= def.cost;
+  updateHud();
+});
+
+function checkPortalClick(){
+  const portals = [exitPortal];
+  if (startPortal) portals.push(startPortal);
+  for (const p of portals){
+    if (Math.hypot(p.position.x - mousePoint.x, p.position.z - mousePoint.z) < 2){
+      return p;
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// TOWER SELECTION PANEL
+// ============================================================
+let selectionRing = null;
+
+function selectTowerInstance(t){
+  state.selectedTowerInstance = t;
+  $tp.classList.add('show');
+  $controls.style.display = 'none';
+  if (selectionRing) scene.remove(selectionRing);
+  const rng = towerStat(t, 'range');
+  selectionRing = new THREE.Mesh(
+    new THREE.RingGeometry(rng - 0.05, rng, 64),
+    new THREE.MeshBasicMaterial({ color: t.userData.def.color, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+  );
+  selectionRing.rotation.x = -Math.PI/2;
+  selectionRing.position.set(t.position.x, 0.05, t.position.z);
+  scene.add(selectionRing);
+  refreshTowerPanel();
+}
+
+function deselectTowerInstance(){
+  state.selectedTowerInstance = null;
+  $tp.classList.remove('show');
+  $controls.style.display = '';
+  if (selectionRing){ scene.remove(selectionRing); selectionRing = null; }
+}
+
+function refreshTowerPanel(){
+  const t = state.selectedTowerInstance;
+  if (!t) return;
+  const def = t.userData.def;
+  const lvl = t.userData.level;
+  document.getElementById('tp-icon').textContent = def.icon;
+  document.getElementById('tp-name').textContent = def.name;
+  document.getElementById('tp-level').textContent = lvl;
+  const stars = document.getElementById('tp-stars');
+  stars.innerHTML = '';
+  for (let i = 0; i < 3; i++){
+    const s = document.createElement('span');
+    s.className = 'tp-star' + (i < lvl ? '' : ' empty');
+    s.textContent = '★';
+    stars.appendChild(s);
+  }
+  const dmg = towerStat(t, 'dmg');
+  const range = towerStat(t, 'range');
+  const fire = towerStat(t, 'fire');
+  const aoe = towerStat(t, 'aoe');
+  const chain = towerStat(t, 'chain');
+  let html = '';
+  if (def.aura){
+    html += `<div class="stat-row"><span>Aura range</span><b>${range.toFixed(1)}</b></div>`;
+    html += `<div class="stat-row"><span>Buffs nearby</span><b>Yes</b></div>`;
+  } else {
+    if (dmg > 0) html += `<div class="stat-row"><span>Damage</span><b>${dmg.toFixed(1)}</b></div>`;
+    if (def.dmg === 0 && def.slow) html += `<div class="stat-row"><span>Slow</span><b>${(towerStat(t,'slow')*100).toFixed(0)}%</b></div>`;
+    html += `<div class="stat-row"><span>Range</span><b>${range.toFixed(1)}</b></div>`;
+    html += `<div class="stat-row"><span>Fire rate</span><b>${(1/fire).toFixed(2)}/s</b></div>`;
+    if (aoe) html += `<div class="stat-row"><span>AoE radius</span><b>${aoe.toFixed(1)}</b></div>`;
+    if (chain) html += `<div class="stat-row"><span>Chain</span><b>${chain}</b></div>`;
+  }
+  html += `<div class="stat-row" style="margin-top:6px;border-top:1px solid rgba(255,255,255,0.1);padding-top:6px"><span>Sell value</span><b style="color:#ff8a8a">$${sellValue(t.userData.type, lvl)}</b></div>`;
+  document.getElementById('tp-stats').innerHTML = html;
+  const upBtn = document.getElementById('btn-upgrade');
+  const cost = upgradeCost(t.userData.type, lvl);
+  if (cost === null){
+    upBtn.textContent = 'MAX LEVEL';
+    upBtn.disabled = true;
+  } else {
+    upBtn.textContent = `Upgrade — $${cost}`;
+    upBtn.disabled = state.money < cost;
+  }
+  document.getElementById('btn-sell').textContent = `Sell — $${sellValue(t.userData.type, lvl)}`;
+}
+
+document.getElementById('btn-upgrade').addEventListener('click', () => {
+  const t = state.selectedTowerInstance;
+  if (!t) return;
+  const cost = upgradeCost(t.userData.type, t.userData.level);
+  if (cost === null) return;
+  if (state.money < cost){ toast('Not enough cash'); return; }
+  state.money -= cost;
+  t.userData.level++;
+  applyTowerLevel(t);
+  if (selectionRing){
+    scene.remove(selectionRing);
+    const rng = towerStat(t, 'range');
+    selectionRing = new THREE.Mesh(
+      new THREE.RingGeometry(rng - 0.05, rng, 64),
+      new THREE.MeshBasicMaterial({ color: t.userData.def.color, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+    );
+    selectionRing.rotation.x = -Math.PI/2;
+    selectionRing.position.set(t.position.x, 0.05, t.position.z);
+    scene.add(selectionRing);
+  }
+  for (let i=0;i<10;i++){
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.1, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: 1 })
+    );
+    p.position.set(t.position.x, 0.5, t.position.z);
+    const a = Math.random()*Math.PI*2;
+    scene.add(p);
+    state.particles.push({
+      mesh: p, vx: Math.cos(a)*2, vy: 1.5+Math.random()*2, vz: Math.sin(a)*2,
+      life: 0.7, maxLife: 0.7, gravity: -3, fade: true
+    });
+  }
+  refreshTowerPanel();
+  updateHud();
+  toast(`Upgraded to level ${t.userData.level}!`, true);
+});
+
+document.getElementById('btn-sell').addEventListener('click', () => {
+  const t = state.selectedTowerInstance;
+  if (!t) return;
+  const refund = sellValue(t.userData.type, t.userData.level);
+  state.money += refund;
+  scene.remove(t);
+  state.towers.splice(state.towers.indexOf(t), 1);
+  toast(`Sold ${t.userData.def.name} for $${refund}`, true);
+  deselectTowerInstance();
+  updateHud();
+});
+
+document.getElementById('btn-close').addEventListener('click', () => deselectTowerInstance());
+
+// ============================================================
+// KEYBOARD
+// ============================================================
+window.addEventListener('keydown', (e) => {
+  if (e.key === ' ' || e.code === 'Space'){
+    if (!state.waveActive && !state.gameOver) startNextWave();
+    e.preventDefault();
+  }
+  if (e.key === 'Escape') {
+    deselectTowerInstance();
+    state.selectedTowerType = null;
+    document.querySelectorAll('.tower-btn').forEach(b => b.classList.remove('selected'));
+    setPreview(null);
+  }
+  for (const [k, def] of Object.entries(TOWERS)){
+    if (e.key === def.hotkey) selectTowerType(k);
+  }
+  const speedKeys = { 'q':1, 'w':2, 'e':3, 'r':5, 't':10 };
+  if (speedKeys[e.key.toLowerCase()] !== undefined){
+    state.speed = speedKeys[e.key.toLowerCase()];
+    document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.speed) === state.speed));
+  }
+});
+
+// ============================================================
+// WAVE SYSTEM
+// ============================================================
+function generateWave(n){
+  const queue = [];
+  const diff = state.diff;
+  let total = 8 + n * 3;
+  if (diff === DIFFICULTY.hard) total += 3;
+  else if (diff === DIFFICULTY.easy) total = Math.max(6, total - 2);
+
+  // Carrier waves every 5
+  if (n % 5 === 0 && n > 0){
+    let cars = Math.min(1 + Math.floor(n/10), 4);
+    if (diff === DIFFICULTY.hard) cars++;
+    if (diff === DIFFICULTY.easy) cars = Math.max(1, cars - 1);
+    for (let i=0; i<cars; i++) queue.push({ type:'carrier', delay: 2.0 });
+    queue.push({ type:'spitter', delay: 1 });
+    queue.push({ type:'spitter', delay: 1 });
+  }
+
+  // Mini-boss appearances
+  if (n === 5 || n === 15 || n === 25){
+    queue.push({ type:'brute_king', delay: 2.5 });
+    if (diff === DIFFICULTY.hard) queue.push({ type:'brute_king', delay: 4 });
+  }
+
+  // Major boss appearances — different boss each major wave
+  if (n === 10){
+    queue.push({ type:'boss', delay: 3 }); // WARLORD
+    if (diff === DIFFICULTY.hard) queue.push({ type:'boss', delay: 5 });
+  }
+  if (n === 20){
+    queue.push({ type:'necromancer', delay: 3 });
+    if (diff === DIFFICULTY.hard) queue.push({ type:'boss', delay: 5 });
+  }
+  if (n === 30){
+    queue.push({ type:'titan', delay: 3 });
+    if (diff !== DIFFICULTY.easy) queue.push({ type:'necromancer', delay: 5 });
+    if (diff === DIFFICULTY.hard) queue.push({ type:'boss', delay: 6 });
+  }
+
+  for (let i=0; i<total; i++){
+    const r = Math.random();
+    let pick;
+    if (n <= 2) pick = 'walker';
+    else if (n <= 4) pick = r<0.7?'walker':'runner';
+    else if (n <= 6) pick = r<0.5?'walker':(r<0.75?'runner':'shielded');
+    else if (n <= 8) pick = r<0.4?'walker':(r<0.6?'runner':(r<0.8?'shielded':'umbrella'));
+    else if (n <= 12){
+      const opts = ['walker','runner','shielded','umbrella','tank','invisible'];
+      pick = opts[Math.floor(Math.random()*opts.length)];
+    } else if (n <= 18){
+      const opts = ['walker','runner','shielded','umbrella','tank','invisible','speedster','healer','exploder'];
+      pick = opts[Math.floor(Math.random()*opts.length)];
+    } else {
+      const opts = ['runner','shielded','umbrella','tank','invisible','speedster','healer','exploder','phantom','brute','spitter'];
+      pick = opts[Math.floor(Math.random()*opts.length)];
+    }
+    queue.push({ type: pick, delay: Math.max(0.3, 1.2 - n*0.025) });
+  }
+  const hpScale = diff.hpMul * (1 + Math.max(0, n-3) * diff.hpScale);
+  queue.forEach(q => q.hpScale = hpScale);
+  return queue;
+}
+
+function startNextWave(){
+  if (state.gameOver) return;
+  state.wave++;
+  state.waveQueue = generateWave(state.wave);
+  state.waveActive = true;
+  state.spawnTimer = 0;
+  const startBonus = Math.floor((100 + state.wave * 20) * state.diff.rewardMul);
+  state.money += startBonus;
+  let sub = '';
+  const w = state.wave;
+  if (w === 30) sub = '⚠ TITAN APPROACHING ⚠';
+  else if (w === 20) sub = '⚠ NECROMANCER RISES ⚠';
+  else if (w === 10) sub = '⚠ WARLORD INCOMING ⚠';
+  else if (w === 5 || w === 15 || w === 25) sub = 'BRUTE KING + VEHICLES';
+  else if (w % 5 === 0) sub = 'VEHICLE ASSAULT';
+  showBanner(`WAVE ${state.wave}`, sub);
+  toast(`Wave ${state.wave}: +$${startBonus} deployment`, true);
+  updateHud();
+}
+
+function spawnZombie(type, hpScale=1){
+  const z = makeZombie(type);
+  z.userData.hp *= hpScale;
+  z.userData.maxHp *= hpScale;
+  z.userData.distance = 0;
+  z.userData.statusEffects = { slow: 0, slowAmt: 0, burn: 0, burnDmg: 0, hitFlash: 0 };
+  const p = pathCurve.getPointAt(0);
+  z.position.set(p.x, 0, p.z);
+  scene.add(z);
+  state.zombies.push(z);
+}
+
+// ============================================================
+// COMBAT
+// ============================================================
+function distXZ(a, b){ return Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z); }
+
+function canTowerHit(tower, zombie){
+  const def = tower.userData.def;
+  const zdef = zombie.userData.def;
+  const isBuffed = tower.userData.buffed;
+  if (def.aura) return false;
+  if (zdef.invis && !def.sees && !isBuffed) return false;
+  if (zdef.low){
+    if (!def.types.includes('bomb') && !isBuffed) return false;
+  }
+  if (zdef.shield && !def.types.includes('bomb') && !isBuffed) return false;
+  if (zdef.umbrella && !def.types.includes('bullet') && !isBuffed) return false;
+  return true;
+}
+
+function findTarget(tower){
+  const range = towerStat(tower, 'range');
+  let best = null, bestProgress = -1;
+  for (const z of state.zombies){
+    if (!z.userData.alive) continue;
+    if (distXZ(tower, z) > range) continue;
+    if (!canTowerHit(tower, z)) continue;
+    const prog = z.userData.distance;
+    if (prog > bestProgress){ best = z; bestProgress = prog; }
+  }
+  return best;
+}
+
+function damageZombie(z, dmg, srcType='bullet'){
+  if (!z.userData.alive) return;
+  let actual = dmg;
+  if (z.userData.def.armor) actual *= (1 - z.userData.def.armor);
+  z.userData.hp -= actual;
+  z.userData.statusEffects.hitFlash = 0.08;
+  const ratio = Math.max(0, z.userData.hp / z.userData.maxHp);
+  z.userData.bar.scale.x = ratio;
+  z.userData.bar.position.x = -0.48 * (1 - ratio);
+  z.userData.bar.material.color.setHex(ratio > 0.5 ? 0x4dff77 : (ratio > 0.25 ? 0xffd84a : 0xff5e5e));
+  if (z.userData.hp <= 0) killZombie(z, srcType);
+}
+
+function killZombie(z, srcType){
+  if (!z.userData.alive) return;
+  z.userData.alive = false;
+  const mul = state.diff.rewardMul;
+  state.money += Math.floor(z.userData.def.reward * mul);
+  state.score += Math.floor(z.userData.def.reward * 10 * mul);
+  if (z.userData.def.explodes){
+    spawnExplosion(z.position.x, z.position.z, 2.5);
+    camShake = 0.3;
+    for (const o of state.zombies){
+      if (o !== z && o.userData.alive && Math.hypot(o.position.x - z.position.x, o.position.z - z.position.z) < 2.5){
+        damageZombie(o, 40, 'bomb');
+      }
+    }
+  }
+  if (z.userData.def.spawnsOnDeath){
+    const isBoss = z.userData.def.isBoss;
+    const isMini = z.userData.def.isMiniBoss;
+    const expRadius = isBoss ? 4.5 : (isMini ? 3.5 : 2.5);
+    const shake = isBoss ? 0.75 : (isMini ? 0.55 : 0.4);
+    spawnExplosion(z.position.x, z.position.z, expRadius);
+    camShake = Math.max(camShake, shake);
+    setTimeout(() => {
+      z.userData.def.spawnsOnDeath.forEach((t, i) => {
+        setTimeout(() => {
+          const nz = makeZombie(t);
+          // Spread along the path so they don't all stack on top of each other
+          const offset = (Math.random() - 0.5) * 1.4;
+          nz.userData.distance = Math.max(0, z.userData.distance + offset);
+          nz.userData.statusEffects = { slow: 0, slowAmt: 0, burn: 0, burnDmg: 0, hitFlash: 0 };
+          const p = pathCurve.getPointAt(Math.min(0.999, nz.userData.distance / PATH_LENGTH));
+          nz.position.copy(p);
+          // Tiny pop-out launch effect — start scale at 0.2, grow to normal
+          nz.scale.setScalar(0.2);
+          nz.userData.popIn = 0;
+          scene.add(nz);
+          state.zombies.push(nz);
+        }, i * 80);
+      });
+    }, 50);
+  }
+  if (z.userData.def.canCrawl && srcType !== 'crawl' && Math.random() < 0.25){
+    setTimeout(() => {
+      const c = makeZombie('crawler');
+      c.userData.distance = z.userData.distance;
+      c.userData.statusEffects = { slow: 0, slowAmt: 0, burn: 0, burnDmg: 0, hitFlash: 0 };
+      const p = pathCurve.getPointAt(Math.min(0.999, z.userData.distance / PATH_LENGTH));
+      c.position.copy(p);
+      scene.add(c);
+      state.zombies.push(c);
+    }, 50);
+  }
+  spawnDeathPuff(z.position.x, z.position.z, z.userData.def.color);
+  scene.remove(z);
+  updateHud();
+}
+
+function damageInRadius(x, z, radius, dmg){
+  for (const zomb of state.zombies){
+    if (!zomb.userData.alive) continue;
+    if (Math.hypot(zomb.position.x - x, zomb.position.z - z) <= radius){
+      if (zomb.userData.def.invis) continue;
+      damageZombie(zomb, dmg, 'bomb');
+    }
+  }
+}
+
+function spawnBullet(from, to, dmg, color){
+  const b = new THREE.Mesh(
+    new THREE.SphereGeometry(0.13, 8, 6),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1 })
+  );
+  b.position.copy(from);
+  scene.add(b);
+  state.projectiles.push({ mesh: b, target: to, dmg, color, type:'bullet', life: 2 });
+}
+
+function spawnMortar(from, to, dmg, aoe, color){
+  const b = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 10, 8),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.7 })
+  );
+  b.position.copy(from);
+  scene.add(b);
+  state.projectiles.push({
+    mesh: b, type:'mortar',
+    start: from.clone(),
+    targetPos: new THREE.Vector3(to.x, 0.5, to.z),
+    t: 0, duration: 0.85,
+    dmg, aoe, color
+  });
+}
+
+function spawnLaserBeam(from, to, color){
+  const dir = new THREE.Vector3().subVectors(to, from);
+  const len = dir.length();
+  const geom = new THREE.CylinderGeometry(0.06, 0.06, len, 6);
+  geom.translate(0, len/2, 0);
+  geom.rotateX(Math.PI/2);
+  const beam = new THREE.Mesh(geom, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
+  beam.position.copy(from); beam.lookAt(to);
+  scene.add(beam);
+  setTimeout(() => scene.remove(beam), 80);
+}
+
+function spawnTeslaArc(from, to, color){
+  const segments = 10;
+  const points = [];
+  for (let i=0; i<=segments; i++){
+    const t = i / segments;
+    const p = new THREE.Vector3().lerpVectors(from, to, t);
+    if (i > 0 && i < segments){
+      p.x += (Math.random()-0.5)*0.6;
+      p.y += (Math.random()-0.5)*0.6;
+      p.z += (Math.random()-0.5)*0.6;
+    }
+    points.push(p);
+  }
+  const geom = new THREE.BufferGeometry().setFromPoints(points);
+  const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color, transparent: true, opacity: 1 }));
+  scene.add(line);
+  setTimeout(() => scene.remove(line), 110);
+}
+
+function spawnExplosion(x, z, radius){
+  for (let i=0; i<18; i++){
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.18, 6, 4),
+      new THREE.MeshBasicMaterial({ color: i<6?0xffe788:0xff7733, transparent: true, opacity: 1 })
+    );
+    p.position.set(x, 0.3, z);
+    const a = Math.random()*Math.PI*2;
+    const sp = 2 + Math.random()*5;
+    scene.add(p);
+    state.particles.push({
+      mesh: p, vx: Math.cos(a)*sp, vy: 1+Math.random()*4, vz: Math.sin(a)*sp,
+      life: 0.7+Math.random()*0.4, maxLife: 1.0, gravity: -10, fade: true
+    });
+  }
+  for (let i=0; i<8; i++){
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.3, 6, 4),
+      new THREE.MeshBasicMaterial({ color: 0x444444, transparent: true, opacity: 0.7 })
+    );
+    p.position.set(x + (Math.random()-0.5)*0.5, 0.3, z + (Math.random()-0.5)*0.5);
+    scene.add(p);
+    state.particles.push({
+      mesh: p, vx: (Math.random()-0.5)*1, vy: 0.8+Math.random()*1.5, vz: (Math.random()-0.5)*1,
+      life: 1.2, maxLife: 1.2, fade: true, scaleUp: 1.5
+    });
+  }
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.1, radius, 32),
+    new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.7, side: THREE.DoubleSide })
+  );
+  ring.rotation.x = -Math.PI/2;
+  ring.position.set(x, 0.05, z);
+  scene.add(ring);
+  state.particles.push({ mesh: ring, life: 0.5, maxLife: 0.5, fade: true, scaleUp: 1.2 });
+  camShake = Math.max(camShake, 0.2);
+}
+
+function spawnMuzzleFlash(x, y, z, color){
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 8, 6),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
+  );
+  flash.position.set(x, y, z);
+  scene.add(flash);
+  state.particles.push({ mesh: flash, life: 0.08, maxLife: 0.08, fade: true, scaleUp: 1.5 });
+}
+
+function spawnDeathPuff(x, z, color){
+  for (let i=0; i<8; i++){
+    const p = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 6, 4),
+      new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 })
+    );
+    p.position.set(x, 0.5 + Math.random()*0.4, z);
+    const a = Math.random()*Math.PI*2;
+    scene.add(p);
+    state.particles.push({
+      mesh: p, vx: Math.cos(a)*1.5, vy: 1+Math.random()*1.5, vz: Math.sin(a)*1.5,
+      life: 0.6, maxLife: 0.6, gravity: -3, fade: true
+    });
+  }
+}
+
+// ============================================================
+// GAME LOOP
+// ============================================================
+let lastT = performance.now();
+let auraUpdateTimer = 0;
+
+function tick(){
+  const now = performance.now();
+  let realDt = (now - lastT) / 1000;
+  if (realDt > 0.1) realDt = 0.1;
+  lastT = now;
+
+  if (state.started && !state.gameOver){
+    const steps = state.speed;
+    for (let s = 0; s < steps; s++){
+      update(realDt);
+      if (state.gameOver) break;
+    }
+  }
+  if (camShake > 0){
+    camera.position.x = camBase.x + (Math.random()-0.5) * camShake;
+    camera.position.y = camBase.y + (Math.random()-0.5) * camShake;
+    camera.position.z = camBase.z + (Math.random()-0.5) * camShake;
+    camShake -= realDt * 1.5;
+    if (camShake <= 0){ camShake = 0; camera.position.copy(camBase); }
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+
+function update(dt){
+  if (state.waveActive){
+    state.spawnTimer -= dt;
+    while (state.waveActive && state.waveQueue.length > 0 && state.spawnTimer <= 0){
+      const next = state.waveQueue.shift();
+      spawnZombie(next.type, next.hpScale);
+      state.spawnTimer = next.delay;
+    }
+    if (state.waveQueue.length === 0 && state.zombies.length === 0){
+      state.waveActive = false;
+      const bonus = Math.floor((50 + state.wave * 10) * state.diff.rewardMul);
+      state.money += bonus;
+      state.score += bonus * 5;
+      toast(`Wave ${state.wave} cleared! +$${bonus}`, true);
+      updateHud();
+      if (state.wave >= 30){
+        endGame(true);
+        return;
+      }
+      state.betweenWaves = 6;
+    }
+  } else if (state.started && !state.gameOver){
+    state.betweenWaves -= dt;
+    if (state.betweenWaves <= 0) startNextWave();
+  }
+
+  auraUpdateTimer -= dt;
+  if (auraUpdateTimer <= 0){
+    auraUpdateTimer = 0.25;
+    for (const t of state.towers) t.userData.buffed = false;
+    for (const t of state.towers){
+      if (t.userData.def.aura){
+        const reconRange = towerStat(t, 'range');
+        for (const t2 of state.towers){
+          if (t2 === t) continue;
+          if (Math.hypot(t.position.x - t2.position.x, t.position.z - t2.position.z) <= reconRange){
+            t2.userData.buffed = true;
+          }
+        }
+      }
+    }
+  }
+
+  for (const z of state.zombies){
+    if (z.userData.def.heals && z.userData.alive){
+      for (const o of state.zombies){
+        if (o !== z && o.userData.alive && o.userData.hp < o.userData.maxHp){
+          if (Math.hypot(o.position.x - z.position.x, o.position.z - z.position.z) < 3){
+            o.userData.hp = Math.min(o.userData.maxHp, o.userData.hp + 8 * dt);
+            const ratio = o.userData.hp / o.userData.maxHp;
+            o.userData.bar.scale.x = ratio;
+            o.userData.bar.position.x = -0.48 * (1 - ratio);
+          }
+        }
+      }
+    }
+    if (z.userData.def.healsSelf && z.userData.alive && z.userData.hp < z.userData.maxHp){
+      z.userData.hp = Math.min(z.userData.maxHp, z.userData.hp + 5 * dt);
+    }
+    // Necromancer: summons crawlers periodically
+    if (z.userData.def.summons && z.userData.alive){
+      if (z.userData.summonTimer === undefined) z.userData.summonTimer = 3;
+      z.userData.summonTimer -= dt;
+      if (z.userData.summonTimer <= 0){
+        z.userData.summonTimer = z.userData.def.summonInterval || 5;
+        const summonDist = Math.max(0, z.userData.distance - 1.0);
+        const c = makeZombie('crawler');
+        c.userData.distance = summonDist;
+        c.userData.statusEffects = { slow: 0, slowAmt: 0, burn: 0, burnDmg: 0, hitFlash: 0 };
+        const p = pathCurve.getPointAt(Math.min(0.999, summonDist / PATH_LENGTH));
+        c.position.copy(p);
+        scene.add(c);
+        state.zombies.push(c);
+        // Purple summon puff at necromancer
+        for (let k=0; k<12; k++){
+          const part = new THREE.Mesh(
+            new THREE.SphereGeometry(0.13, 6, 4),
+            new THREE.MeshBasicMaterial({ color: 0xff5edc, transparent: true, opacity: 1 })
+          );
+          part.position.set(z.position.x, 1.0, z.position.z);
+          const a = Math.random()*Math.PI*2;
+          scene.add(part);
+          state.particles.push({
+            mesh: part, vx: Math.cos(a)*2, vy: 1+Math.random()*2, vz: Math.sin(a)*2,
+            life: 0.6, maxLife: 0.6, gravity: -3, fade: true
+          });
+        }
+      }
+      // Animate hovering orb
+      if (z.userData.orb){
+        z.userData.orb.position.y = 3.3 * z.userData.def.scale + Math.sin(performance.now()/300) * 0.15;
+        z.userData.orb.rotation.y += dt * 2;
+      }
+      if (z.userData.auraRing){
+        z.userData.auraRing.rotation.z += dt * 0.6;
+        z.userData.auraRing.material.opacity = 0.4 + Math.sin(performance.now()/250) * 0.2;
+      }
+    }
+    // Titan: pulsing core
+    if (z.userData.core){
+      const pulse = 1 + Math.sin(performance.now()/200) * 0.15;
+      z.userData.core.scale.set(pulse, pulse, pulse);
+    }
+  }
+
+  for (let i=state.zombies.length-1; i>=0; i--){
+    const z = state.zombies[i];
+    if (!z.userData.alive){ state.zombies.splice(i, 1); continue; }
+
+    // Pop-in growth animation for boss-spawned minions
+    if (z.userData.popIn !== undefined && z.userData.popIn < 1){
+      z.userData.popIn += dt * 5;
+      const s = Math.min(1, z.userData.popIn);
+      const eased = 1 - Math.pow(1-s, 3);
+      z.scale.setScalar(eased);
+    }
+
+    let speedMul = 1;
+    if (z.userData.statusEffects.slow > 0){
+      speedMul *= (1 - z.userData.statusEffects.slowAmt);
+      z.userData.statusEffects.slow -= dt;
+    }
+    if (z.userData.statusEffects.burn > 0){
+      damageZombie(z, z.userData.statusEffects.burnDmg * dt, 'bullet');
+      z.userData.statusEffects.burn -= dt;
+      if (!z.userData.alive){ state.zombies.splice(i,1); continue; }
+    }
+    if (z.userData.statusEffects.hitFlash > 0){
+      z.userData.statusEffects.hitFlash -= dt;
+      if (z.userData.bodyMat){
+        z.userData.bodyMat.emissive.setHex(0xff0000);
+        z.userData.bodyMat.emissiveIntensity = 0.6;
+      }
+    } else {
+      if (z.userData.bodyMat){
+        z.userData.bodyMat.emissive.setHex(0x000000);
+        z.userData.bodyMat.emissiveIntensity = 0;
+      }
+    }
+
+    const speed = z.userData.def.speed * speedMul;
+    z.userData.distance += speed * dt;
+    if (z.userData.distance >= PATH_LENGTH){
+      const cost = z.userData.def.isBoss ? 5 : (z.userData.def.isCar ? 3 : 1);
+      state.lives -= cost;
+      scene.remove(z);
+      state.zombies.splice(i, 1);
+      updateHud();
+      if (state.lives <= 0){ endGame(false); return; }
+      continue;
+    }
+    const t = z.userData.distance / PATH_LENGTH;
+    const pos = pathCurve.getPointAt(Math.min(0.9999, t));
+    const tan = pathCurve.getTangentAt(Math.min(0.9999, t));
+    z.position.x = pos.x; z.position.z = pos.z;
+    const targetAng = Math.atan2(tan.x, tan.z);
+    let da = targetAng - z.rotation.y;
+    while (da > Math.PI) da -= Math.PI*2;
+    while (da < -Math.PI) da += Math.PI*2;
+    z.rotation.y += da * Math.min(1, dt*10);
+
+    if (z.userData.armR){
+      const ph = (performance.now()/250) + i;
+      z.userData.armR.rotation.x = Math.sin(ph) * 0.7;
+      z.userData.armL.rotation.x = -Math.sin(ph) * 0.7;
+      if (z.userData.legR && !z.userData.def.low){
+        z.userData.legR.rotation.x = -Math.sin(ph) * 0.5;
+        z.userData.legL.rotation.x = Math.sin(ph) * 0.5;
+      }
+    }
+    if (z.userData.wheels){
+      for (const w of z.userData.wheels) w.rotation.y += dt * 8 * speedMul;
+    }
+    if (z.userData.bar){
+      z.userData.bar.lookAt(camera.position);
+      z.userData.barBg.lookAt(camera.position);
+    }
+  }
+
+  for (const t of state.towers){
+    if (t.scale.x < 1){
+      t.userData.spawnT += dt * 4;
+      const s = Math.min(1, t.userData.spawnT);
+      const eased = 1 - Math.pow(1-s, 3);
+      t.scale.setScalar(eased);
+    }
+    const def = t.userData.def;
+    if (def.aura){
+      if (t.userData.head) t.userData.head.rotation.y += dt * 1.2;
+      continue;
+    }
+    t.userData.lastFire -= dt;
+    const target = findTarget(t);
+    if (target){
+      if (t.userData.head){
+        const dx = target.position.x - t.position.x;
+        const dz = target.position.z - t.position.z;
+        const ang = Math.atan2(dx, dz);
+        let dy = ang - t.userData.head.rotation.y;
+        while (dy > Math.PI) dy -= Math.PI*2;
+        while (dy < -Math.PI) dy += Math.PI*2;
+        t.userData.head.rotation.y += dy * Math.min(1, dt*12);
+      }
+      if (t.userData.lastFire <= 0){
+        fireTower(t, target);
+        t.userData.lastFire = towerStat(t, 'fire');
+      }
+    }
+  }
+
+  for (let i=state.projectiles.length-1; i>=0; i--){
+    const p = state.projectiles[i];
+    if (p.type === 'bullet'){
+      const target = p.target;
+      if (!target || !target.userData.alive){
+        scene.remove(p.mesh); state.projectiles.splice(i,1); continue;
+      }
+      const dir = new THREE.Vector3(
+        target.position.x - p.mesh.position.x,
+        (target.position.y + 1) - p.mesh.position.y,
+        target.position.z - p.mesh.position.z
+      );
+      const dist = dir.length();
+      const speed = 24;
+      if (dist < speed * dt + 0.2){
+        damageZombie(target, p.dmg, 'bullet');
+        scene.remove(p.mesh); state.projectiles.splice(i,1); continue;
+      }
+      dir.normalize().multiplyScalar(speed * dt);
+      p.mesh.position.add(dir);
+      p.life -= dt;
+      if (p.life <= 0){ scene.remove(p.mesh); state.projectiles.splice(i,1); }
+    } else if (p.type === 'mortar'){
+      p.t += dt / p.duration;
+      if (p.t >= 1){
+        damageInRadius(p.targetPos.x, p.targetPos.z, p.aoe, p.dmg);
+        spawnExplosion(p.targetPos.x, p.targetPos.z, p.aoe);
+        scene.remove(p.mesh); state.projectiles.splice(i,1);
+        continue;
+      }
+      const tt = p.t;
+      p.mesh.position.x = p.start.x + (p.targetPos.x - p.start.x) * tt;
+      p.mesh.position.z = p.start.z + (p.targetPos.z - p.start.z) * tt;
+      p.mesh.position.y = p.start.y + (p.targetPos.y - p.start.y) * tt + Math.sin(tt*Math.PI) * 4.5;
+      p.mesh.rotation.x += dt * 8;
+    }
+  }
+
+  for (let i=state.particles.length-1; i>=0; i--){
+    const pr = state.particles[i];
+    pr.life -= dt;
+    if (pr.life <= 0){ scene.remove(pr.mesh); state.particles.splice(i,1); continue; }
+    if (pr.vx !== undefined){
+      pr.mesh.position.x += pr.vx * dt;
+      pr.mesh.position.y += pr.vy * dt;
+      pr.mesh.position.z += pr.vz * dt;
+      if (pr.gravity) pr.vy += pr.gravity * dt;
+    }
+    if (pr.fade) pr.mesh.material.opacity = (pr.life / pr.maxLife);
+    if (pr.scaleUp){
+      const s = 1 + (1 - pr.life/pr.maxLife) * pr.scaleUp;
+      pr.mesh.scale.set(s, s, s);
+    }
+  }
+
+  exitPortal.userData.ring.rotation.z += dt * 1.5;
+  exitPortal.userData.points.rotation.y += dt * 0.8;
+  exitPortal.userData.disc.material.opacity = 0.4 + Math.sin(performance.now()/300) * 0.15;
+  if (startPortal){
+    startPortal.userData.ring.rotation.z -= dt * 1.5;
+    startPortal.userData.points.rotation.y -= dt * 0.8;
+    startPortal.userData.disc.material.opacity = 0.4 + Math.sin(performance.now()/300 + 1) * 0.15;
+  }
+
+  const nearPortal = checkPortalClick();
+  if (nearPortal){
+    $portalPrompt.classList.add('show');
+    $portalPrompt.textContent = nearPortal === exitPortal ? 'CLICK PORTAL → VIBE JAM 2026' : 'CLICK PORTAL → RETURN';
+  } else {
+    $portalPrompt.classList.remove('show');
+  }
+}
+
+function fireTower(t, target){
+  const def = t.userData.def;
+  const dmg = towerStat(t, 'dmg');
+  const from = new THREE.Vector3(t.position.x, 1.2, t.position.z);
+
+  if (def.beam){
+    spawnLaserBeam(from, new THREE.Vector3(target.position.x, 1, target.position.z), def.color);
+    damageZombie(target, dmg, 'bullet');
+  } else if (def.chain){
+    let last = target;
+    let chainSrc = from;
+    const hit = new Set();
+    const chainMax = towerStat(t, 'chain');
+    for (let i=0; i<chainMax; i++){
+      if (!last) break;
+      hit.add(last);
+      spawnTeslaArc(chainSrc, new THREE.Vector3(last.position.x, 1, last.position.z), def.color);
+      damageZombie(last, dmg * (i===0?1:0.7), 'bullet');
+      chainSrc = new THREE.Vector3(last.position.x, 1, last.position.z);
+      let next = null, bestDist = Infinity;
+      for (const z of state.zombies){
+        if (hit.has(z) || !z.userData.alive) continue;
+        if (!canTowerHit(t, z)) continue;
+        const d = Math.hypot(z.position.x - last.position.x, z.position.z - last.position.z);
+        if (d < 4 && d < bestDist){ next = z; bestDist = d; }
+      }
+      last = next;
+    }
+  } else if (def.types.includes('bomb')){
+    spawnMortar(from, target.position, dmg, towerStat(t, 'aoe'), def.color);
+    spawnMuzzleFlash(t.position.x, 1.4, t.position.z, def.color);
+  } else {
+    spawnBullet(from, target, dmg, def.color);
+    spawnMuzzleFlash(t.position.x, 1.2, t.position.z, def.color);
+    if (def.slow){
+      target.userData.statusEffects.slow = def.slowDur;
+      target.userData.statusEffects.slowAmt = towerStat(t, 'slow');
+    }
+    if (def.burn){
+      target.userData.statusEffects.burn = def.burnDur;
+      target.userData.statusEffects.burnDmg = towerStat(t, 'burn');
+    }
+  }
+}
+
+// ============================================================
+// LEADERBOARD
+// ============================================================
+function getScores(){
+  try { return JSON.parse(localStorage.getItem('zdp_scores') || '[]'); } catch(_) { return []; }
+}
+function saveScore(name, score, wave){
+  const scores = getScores();
+  const entry = { name, score, wave, date: Date.now() };
+  scores.push(entry);
+  scores.sort((a, b) => b.score - a.score);
+  localStorage.setItem('zdp_scores', JSON.stringify(scores.slice(0, 20)));
+  return scores.findIndex(s => s.date === entry.date);
+}
+function renderLeaderboard(targetEl, highlightIdx = -1){
+  const scores = getScores();
+  if (scores.length === 0){
+    targetEl.innerHTML = '<div class="lb-row" style="opacity:0.5"><span class="lb-name">No scores yet — be the first!</span></div>';
+    return;
+  }
+  let html = '';
+  scores.slice(0, 10).forEach((s, i) => {
+    const cls = i === highlightIdx ? 'you' : '';
+    html += `<div class="lb-row"><span class="lb-rank">#${i+1}</span><span class="lb-name ${cls}">${escapeHtml(s.name)}</span><span class="lb-score">${s.score.toLocaleString()}</span><span class="lb-wave">W${s.wave}</span></div>`;
+  });
+  targetEl.innerHTML = html;
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+}
+renderLeaderboard(document.getElementById('lb-list'));
+
+// ============================================================
+// END GAME
+// ============================================================
+function endGame(victory){
+  state.gameOver = true;
+  const idx = saveScore(VIBE.username + ' (' + state.diff.label + ')', state.score, state.wave);
+  $msgTitle.textContent = victory ? '🏆 VICTORY' : 'GAME OVER';
+  $msgBody.innerHTML = `${escapeHtml(VIBE.username)}, you survived <b>${state.wave}</b> wave${state.wave===1?'':'s'} on <b>${state.diff.label}</b>.<br>Score: <b>${state.score.toLocaleString()}</b>`;
+  const lb = document.createElement('div');
+  lb.id = 'leaderboard';
+  lb.innerHTML = '<h4>🏆 Top Defenders</h4><div id="lb-list-end"></div>';
+  $msgBody.appendChild(lb);
+  $message.classList.remove('hide');
+  setTimeout(() => renderLeaderboard(document.getElementById('lb-list-end'), idx), 30);
+}
+
+// ============================================================
+// DIFFICULTY BUTTONS
+// ============================================================
+function applyDifficulty(diffName){
+  chosenDifficulty = diffName;
+  state.diff = DIFFICULTY[diffName];
+  state.money = state.diff.startMoney;
+  state.lives = state.diff.startLives;
+  document.querySelectorAll('.diff-btn').forEach(x => x.classList.remove('selected'));
+  const btn = document.querySelector('.diff-btn[data-diff="' + diffName + '"]');
+  if (btn) btn.classList.add('selected');
+  updateHud();
+}
+applyDifficulty('medium');
+
+document.querySelectorAll('.diff-btn').forEach(b => {
+  b.addEventListener('click', () => applyDifficulty(b.dataset.diff));
+});
+
+// ============================================================
+// START
+// ============================================================
+document.getElementById('start-btn').addEventListener('click', () => {
+  applyDifficulty(chosenDifficulty); // ensure latest is committed
+  document.getElementById('welcome').classList.add('hide');
+  state.started = true;
+  state.betweenWaves = 4;
+  selectTowerType('gunner');
+});
+
+if (VIBE.fromPortal){
+  applyDifficulty('medium');
+  document.getElementById('welcome').classList.add('hide');
+  state.started = true;
+  state.betweenWaves = 3;
+  setTimeout(() => selectTowerType('gunner'), 100);
+}
+
+updateHud();
+tick();
+</script>
+
+<!-- Vibe Jam 2026 widget -->
+<script async src="https://vibejam.cc/2026/widget.js"></script>
+</body>
+</html>
